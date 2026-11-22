@@ -1,7 +1,8 @@
 import { ROOT_ID } from '../graph/types';
 import { dragTo, dropAt } from '../layout/drop';
 import { Position, Size } from '../layout/geometry';
-import { arrangeShown, boxSize, closeNode, copyLayoutState, LayoutState, openNode, resizeTo, StripSide, turnPage } from '../layout/state';
+import { arrangeShown, boxSize, closeNode, copyLayoutState, LayoutState, moveOutside, openNode, resizeTo, StripSide, turnPage } from '../layout/state';
+import { EXTERNAL_ID } from '../graph/external';
 import { isOnOverlay } from './dom';
 import { clearSelectionIfClosedAway } from './sidebar';
 import { redraw, view, vscode } from './view';
@@ -61,6 +62,13 @@ export function handlePointerDown(event: PointerEvent): void {
 
     // the selected box's grab area moves the box; anywhere else may become a pan
     if (isOnGrabArea(target) && view.selectedId !== undefined) {
+        // External sits beside the repo's box with no parent to be arranged in, so it's dragged from where it's drawn
+        if (view.selectedId === EXTERNAL_ID) {
+            const drawn = view.lastRects.get(EXTERNAL_ID)!;
+            drag = { id: EXTERNAL_ID, startDrawn: { x: drawn.x, y: drawn.y }, startMouse: pressStart, startState: copyLayoutState(view.state) };
+            return;
+        }
+
         // where it's drawn among its siblings, which isn't its home when a sibling has grown or the directory is
         // squished; the drop works from this, so the box lands where it was let go
         const parentId = view.info!.nodesById.get(view.selectedId)!.parent!;
@@ -144,7 +152,11 @@ export function handlePointerUp(): void {
         if (wasDragging && view.info !== undefined) {
             const target = { x: dropped.startDrawn.x + dragOffset.x, y: dropped.startDrawn.y + dragOffset.y };
             view.state = copyLayoutState(dropped.startState);
-            dropAt(view.state, view.info, dropped.id, target);
+            if (dropped.id === EXTERNAL_ID) {
+                moveOutside(view.state, view.info, view.lastRects.get(ROOT_ID)!, target, true);
+            } else {
+                dropAt(view.state, view.info, dropped.id, target);
+            }
             redraw();
         }
         dragOffset = { x: 0, y: 0 };
@@ -229,16 +241,23 @@ function moveDraggedBox(event: PointerEvent): void {
     let offsetX = dx / view.camera.scale;
     let offsetY = dy / view.camera.scale;
 
-    // it can't go past its directory's left or top edge, the same limit moveTo keeps on drop
-    offsetX = Math.max(offsetX, -drag.startDrawn.x);
-    offsetY = Math.max(offsetY, -drag.startDrawn.y);
+    // it can't go past its directory's left or top edge, the same limit moveTo keeps on drop; External has no
+    // directory, so it can go anywhere
+    if (drag.id !== EXTERNAL_ID) {
+        offsetX = Math.max(offsetX, -drag.startDrawn.x);
+        offsetY = Math.max(offsetY, -drag.startDrawn.y);
+    }
 
     // the home moves and the directory grows to hold it, starting over from before the drag each time, so a long
     // drag can't build up drift; nothing is pushed until the drop
     dragOffset = { x: offsetX, y: offsetY };
     const target = { x: drag.startDrawn.x + offsetX, y: drag.startDrawn.y + offsetY };
     view.state = copyLayoutState(drag.startState);
-    dragTo(view.state, view.info, drag.id, target);
+    if (drag.id === EXTERNAL_ID) {
+        moveOutside(view.state, view.info, view.lastRects.get(ROOT_ID)!, target, false);
+    } else {
+        dragTo(view.state, view.info, drag.id, target);
+    }
     redraw();
 }
 
@@ -305,6 +324,14 @@ export function handleClick(event: MouseEvent): void {
     }
 
     redraw();
+}
+
+/**
+ * Checks whether a box is being dragged or resized right now, which redraws on every move of the mouse.
+ * @returns True while a press on a box, or on its resize handle, has moved past CLICK_SLOP.
+ */
+export function isMovingBox(): boolean {
+    return isDragging || isResizing;
 }
 
 /**

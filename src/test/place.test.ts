@@ -6,8 +6,8 @@ import { Edge, ROOT_ID } from '../graph/types';
 import { edge, makeInfo } from './helpers';
 
 suite('placeStrips', () => {
-    // seven files, either inside p or at the top level; five get boxes, and since nothing imports anything, the other two
-    // would have stacked below them
+    // seven files, either inside p or at the top level; five get boxes, and since nothing imports anything, the other
+    // two would have stacked below them
     function makeSeven(directory: string) {
         const paths: string[] = [];
         for (let i = 1; i <= 7; i++) {

@@ -213,7 +213,8 @@ suite('making room when a box changes size', () => {
         return homes;
     }
 
-    // a's size 500 wider and 300 taller than its default: big enough that d, off diagonally, is both beside and below it
+    // a's size 500 wider and 300 taller than its default: big enough that d, off diagonally, is both beside and below
+    // it
     function hugeSize(info: GraphInfo) {
         const original = defaultSize(info, 'p/a');
         return { width: original.width + 500, height: original.height + 300 };
@@ -255,7 +256,7 @@ suite('making room when a box changes size', () => {
     });
 
     test('a box pushed both ways brings along one it would land on, and takes it back too', () => {
-        const { info, state } = makeBlock();
+        const { state } = makeBlock();
 
         // e is in neither of a's paths, but d, pushed right and down, would land on it
         state.homes.set('p/e.ts', { x: 850, y: 520 });

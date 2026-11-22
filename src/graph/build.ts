@@ -1,5 +1,6 @@
 import { posix } from 'path';
 import { FoundImport } from './imports';
+import { AliasConfig } from './aliases';
 import { resolveImport } from './resolve';
 import { Edge, Node, ROOT_ID } from './types';
 
@@ -54,10 +55,11 @@ export function buildTree(repoName: string, paths: string[]): Node[] {
 /**
  * Turns each file's raw import paths into edges between repo files.
  * @param importsByFile Every repo file, mapped to the imports written in it, from scanFile.
+ * @param aliases The import aliases from the repo's tsconfig and jsconfig files, from readAliasConfigs.
  * @returns One edge per file-to-file import, carrying the lines of the first import of that file. Packages get no
  *   edge.
  */
-export function buildEdges(importsByFile: Map<string, FoundImport[]>): Edge[] {
+export function buildEdges(importsByFile: Map<string, FoundImport[]>, aliases: AliasConfig[] = []): Edge[] {
     const files = new Set(importsByFile.keys());
     const sortedFiles = Array.from(files).toSorted();
 
@@ -66,7 +68,7 @@ export function buildEdges(importsByFile: Map<string, FoundImport[]>): Edge[] {
         const importPaths = importsByFile.get(fromFile)!;
         const connectedFiles = new Set<string>();
         for (const found of importPaths) {
-            const toFile = resolveImport(found.path, fromFile, files);
+            const toFile = resolveImport(found.path, fromFile, files, aliases);
 
             // skip packages, self-imports, and repeat imports of the same file
             if (toFile === undefined || toFile === fromFile || connectedFiles.has(toFile)) {

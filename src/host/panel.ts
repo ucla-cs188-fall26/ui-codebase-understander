@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'crypto';
 import { loadGraph } from './loadGraph';
-import { ExtensionToWebview, FlowScenario, ModelOption, modelKey, StyleColors, WebviewToExtension } from '../messages';
+import { ExtensionToWebview, FlowScenario, ModelOption, modelKey, Place, StyleColors, WebviewToExtension } from '../messages';
 import { SavedLayout } from '../layout/saved';
 import { Graph } from '../graph/types';
 import { CODE_EXTENSIONS } from '../graph/imports';
@@ -172,24 +172,32 @@ export async function openGraphPanel(context: vscode.ExtensionContext): Promise<
         if (message.type === 'open') {
             const uri = vscode.Uri.joinPath(workspaceUri, message.path);
             if (message.kind === 'file') {
-                // the lines asked for, if any: selected from the start of the first to the end of the last, so they're
-                // highlighted
-                let selection: vscode.Range | undefined = undefined;
-                if (message.lines !== undefined) {
-                    selection = new vscode.Range(message.lines.start - 1, 0, message.lines.end, 0);
-                }
                 // in a group the graph isn't in, so the graph stays in view: one that's already open if there is one,
                 // so each file opens as a tab there instead of splitting the window again; otherwise a new one beside
-                const editor = await vscode.window.showTextDocument(uri, { viewColumn: otherColumn(panel), selection: selection });
-                if (message.lines !== undefined && selection !== undefined) {
-                    // a short range centers; a long one, like a big function later, starts at the top so its beginning
-                    // shows
-                    const short = message.lines.end - message.lines.start < 20;
-                    const reveal = short ? vscode.TextEditorRevealType.InCenter : vscode.TextEditorRevealType.AtTop;
-                    editor.revealRange(selection, reveal);
-                }
+                await vscode.window.showTextDocument(uri, { viewColumn: otherColumn(panel) });
             } else {
                 await vscode.commands.executeCommand('revealInExplorer', uri);
+            }
+        }
+
+        if (message.type === 'openPlaces' && message.places.length > 0) {
+            // every place as VS Code knows it: the file, and its lines from the start of the first to the end of the
+            // last
+            const locations = message.places.map(function toLocation(place: Place): vscode.Location {
+                const range = new vscode.Range(place.lines.start - 1, 0, place.lines.end - 1, Number.MAX_SAFE_INTEGER);
+                return new vscode.Location(vscode.Uri.joinPath(workspaceUri, place.path), range);
+            });
+
+            // the first place opens, beside the graph like any file; for several, VS Code's peek view under it lists
+            // them all, with each one's code, the way Peek References does
+            const first = locations[0];
+            const editor = await vscode.window.showTextDocument(first.uri, { viewColumn: otherColumn(panel), selection: first.range });
+            editor.revealRange(first.range, vscode.TextEditorRevealType.InCenter);
+            if (locations.length > 1) {
+                // the peek opens in the code editor with focus, so focus the one just opened, beside the graph;
+                // otherwise it can open in the graph's group
+                await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
+                await vscode.commands.executeCommand('editor.action.peekLocations', first.uri, first.range.start, locations, 'peek');
             }
         }
     }
@@ -294,7 +302,9 @@ async function openFlowPanel(context: vscode.ExtensionContext, workspaceFolder: 
  * @returns The column to open in.
  */
 function otherColumn(panel: vscode.WebviewPanel): vscode.ViewColumn {
-    const graphColumn = panel.viewColumn ?? vscode.ViewColumn.One;
+    // the group the graph's tab is in, found from the tabs, since the panel's own column can be out of date after
+    // its tab is moved
+    const graphColumn = graphTabColumn() ?? panel.viewColumn ?? vscode.ViewColumn.One;
     let right: vscode.ViewColumn | undefined = undefined;
     let left: vscode.ViewColumn | undefined = undefined;
     for (const group of vscode.window.tabGroups.all) {
@@ -306,6 +316,21 @@ function otherColumn(panel: vscode.WebviewPanel): vscode.ViewColumn {
         }
     }
     return right ?? left ?? vscode.ViewColumn.Beside;
+}
+
+/**
+ * Finds the editor group the graph's tab is in.
+ * @returns Its column, or undefined if the graph isn't open in one.
+ */
+function graphTabColumn(): vscode.ViewColumn | undefined {
+    for (const group of vscode.window.tabGroups.all) {
+        for (const tab of group.tabs) {
+            if (tab.input instanceof vscode.TabInputWebview && tab.input.viewType.includes('codeflowGraph')) {
+                return group.viewColumn;
+            }
+        }
+    }
+    return undefined;
 }
 
 /**

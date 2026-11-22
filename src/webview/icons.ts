@@ -54,6 +54,22 @@ export function makeCloseIcon(): SVGSVGElement {
 }
 
 /**
+ * Draws a page with its top-right corner folded, the usual sign for a file: its outline, then the fold.
+ * @returns The icon.
+ */
+export function makeFileIcon(): SVGSVGElement {
+    return makeIcon('M 4.5 3 H 9 L 11.5 5.5 V 13 H 4.5 Z M 9 3 V 5.5 H 11.5');
+}
+
+/**
+ * Draws a folder: its body, with the tab on its top-left.
+ * @returns The icon.
+ */
+export function makeFolderIcon(): SVGSVGElement {
+    return makeIcon('M 3 4 H 6.5 L 8 5.5 H 13 V 12 H 3 Z');
+}
+
+/**
  * Draws an arrow pointing up and right, the usual sign for "open elsewhere": its corner, then its shaft.
  * @returns The icon.
  */
@@ -95,4 +111,20 @@ export function makeFitIcon(): SVGSVGElement {
  */
 export function makeResetIcon(): SVGSVGElement {
     return makeIcon('M 3.5 8 A 4.5 4.5 0 1 0 8 3.5 M 10 1.5 L 8 3.5 L 10 5.5');
+}
+
+/**
+ * Draws an arrow pointing left, for going back: its shaft, then its head.
+ * @returns The icon.
+ */
+export function makeBackIcon(): SVGSVGElement {
+    return makeIcon('M 13 8 H 3 M 7 4 L 3 8 L 7 12');
+}
+
+/**
+ * Draws an arrow pointing right, for going forward: its shaft, then its head.
+ * @returns The icon.
+ */
+export function makeForwardIcon(): SVGSVGElement {
+    return makeIcon('M 3 8 H 13 M 9 4 L 13 8 L 9 12');
 }

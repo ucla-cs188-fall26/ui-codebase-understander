@@ -1,65 +1,33 @@
 # Codeflow Visualizer
 
-This project is a **VS Code extension**, not a web application. You develop it by
-launching a second VS Code window called the **Extension Development Host**.
+A VS Code extension that draws a folder's code as an interactive graph: folders and files as boxes, and the links
+between them (imports, events, messages, web requests) as arrows.
 
-## Start development
+## Run it
 
-1. Open this repository folder in VS Code:
-   `/Users/Paul/Desktop/ui-codebase-understander`
-2. Install dependencies once from the repository root:
+1. `npm install`
+2. Press **F5** (**Run and Debug** > **Run Extension**). A second VS Code window opens with the extension loaded.
+3. In that window, open a folder, then run **Codeflow: Open Graph** from the Command Palette.
 
-   ```sh
-   npm install
-   ```
+After changing code, reload that window with **Developer: Reload Window**.
 
-3. Press **F5** (or open **Run and Debug** and choose **Run Extension**).
-4. VS Code runs the build task and opens a new **Extension Development Host**
-   window.
-5. In that new window, open the Command Palette with **Shift+Command+P**,
-   select **Hello World**, and run **Hello World**.
-
-The extension currently displays a “Hello World from codeflow-visualizer!”
-notification. There is no `localhost` URL to open.
-
-## Running the demo
-- clone this project locally in visual studio code
-- ensure that dependencies are installed ```npm install```
-- click on **run and debug** button on the side
-- a new window should pop up
-- within the new window open a new folder of project that you want to inspect / explore
-- cmd + P (access command palette) -> search for : code graph
-- click on the code graph and a tab should open up within visual studio code with an interactive graph
-
-
-## Development workflow
-
-- Keep the Extension Development Host window open while testing.
-- Edit files under [`src/`](./src/).
-- The `watch` build task recompiles TypeScript and bundles the extension when
-  files change.
-- After changing extension code, reload the development host with
-  **Developer: Reload Window** from the Command Palette.
-- Stop the development session with **Shift+F5**.
-
-## Useful commands
-
-Run these from the repository root:
+## Commands
 
 ```sh
-# Type-check, lint, and bundle
-npm run compile
-
-# Start TypeScript and esbuild watchers
-npm run watch
-
-# Run the extension tests
-npm test
+npm run compile     # type-check, lint, and bundle
+npm run watch       # rebuild on save
+npm run test:unit   # unit tests (fast, no VS Code window)
 ```
 
-## Project layout
+## Layout
 
-- [`src/extension.ts`](./src/extension.ts): extension activation and commands
-- [`package.json`](./package.json): commands and npm scripts
-- [`.vscode/launch.json`](./.vscode/launch.json): the **Run Extension** launch configuration
-- [`.vscode/tasks.json`](./.vscode/tasks.json): the automatic watch/build tasks
+| Folder | What's in it |
+|---|---|
+| `src/graph/` | reading the code: imports, events, messages, routes and requests, path aliases, `.gitignore` |
+| `src/analysis/` | lookups and counts over the graph |
+| `src/layout/` | where boxes and arrows go, and what's open, saved per workspace |
+| `src/webview/` | the graph panel's UI |
+| `src/host/` | the VS Code side: loading the graph, opening files |
+| `docs/graph-ui-spec.md` | how the graph behaves |
+
+Colors can be set under **Settings** > **Codeflow**.

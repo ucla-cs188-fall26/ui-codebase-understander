@@ -30,7 +30,8 @@ interface View {
 
     // how strongly arrows draw, from the arrow settings; saved with the layout
     arrowMode: ArrowMode;
-    // how many levels below the folder an arrow lives in its ends may go, from the arrow settings; saved with the layout
+    // how many levels below the folder an arrow lives in its ends may go, from the arrow settings; saved with the
+    // layout
     arrowDepth: number;
     // the kinds of arrows the user turned off in the arrow settings; saved with the layout
     hiddenKinds: Set<EdgeKind>;

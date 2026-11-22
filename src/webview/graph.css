@@ -284,6 +284,20 @@ body:not(.dragging):not(.panning):not(.resizing) .box:hover:not(.selected):not(.
 .box.repo > .box-title {
     border-bottom: none;
 }
+/* what the code reaches outside the folder, like a web API: muted, since it isn't code that can be opened */
+.box.external {
+    color: var(--vscode-descriptionForeground);
+}
+/* the External box itself sits beside the repo's box and looks like it: see-through, so it reads as an area rather than
+   a box of code, with the same title strip and title color; the boxes inside it keep their backgrounds */
+.box.external[data-id="//external"] {
+    background: transparent;
+    border-style: dashed;
+}
+.box.external[data-id="//external"] > .box-title {
+    border-bottom: none;
+    color: var(--vscode-foreground);
+}
 /* a "+N" bar in a box's padding, standing in for the children hidden on that side */
 .strip {
     position: absolute;
@@ -367,6 +381,14 @@ body:not(.dragging):not(.panning):not(.resizing) .box:hover:not(.selected):not(.
 }
 .icon-button:hover {
     background: var(--vscode-toolbar-hoverBackground);
+}
+/* a button with nothing to do, like back with nowhere to go back to: greyed out, and nothing lights up on hover */
+.icon-button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.icon-button:disabled:hover {
+    background: transparent;
 }
 .icon-button svg {
     fill: none;
@@ -658,6 +680,10 @@ overflow: hidden;
 .sidebar-value {
     overflow-wrap: anywhere;
 }
+/* a detail row's button sits at the far right, in line with the buttons in the lists below */
+.sidebar-row .icon-button {
+    margin-left: auto;
+}
 .sidebar-link {
     display: flex;
     align-items: center;
@@ -670,15 +696,18 @@ overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.sidebar-link:hover .sidebar-link-text {
+/* the row's name underlines under the mouse, but not while the mouse is on its button, so it's clear which one a click
+   presses */
+.sidebar-link:hover:not(:has(.icon-button:hover)) .sidebar-link-text {
     color: var(--vscode-textLink-foreground);
     text-decoration: underline;
 }
-/* small open arrows, in list rows and next to Path: one per row would be cluttered, so each only shows on
-   the row under the mouse; small, since even hidden it sets how tall its row is */
+/* small open arrows, in list rows and next to Path: always there, so it's clear which rows lead somewhere, but faint,
+   since bright ones down every row would be cluttered, and full strength only under the mouse, so hovering a row's
+   name doesn't look like it would press the button; small, since it sets how tall its row is */
 .sidebar-link .icon-button,
 .sidebar-row .icon-button {
-    visibility: hidden;
+    opacity: 0.35;
     width: 18px;
     height: 18px;
 }
@@ -687,9 +716,14 @@ overflow: hidden;
     width: 14px;
     height: 14px;
 }
-.sidebar-link:hover .icon-button,
-.sidebar-row:hover .icon-button {
-    visibility: visible;
+.sidebar-link .icon-button:hover,
+.sidebar-row .icon-button:hover {
+    opacity: 1;
+}
+/* where a row without a button would have one, so its count lines up with the rows that do */
+.sidebar-button-space {
+    flex-shrink: 0;
+    width: 18px;
 }
 /* a detail row with an arrow centers it on the text; other rows stay top-aligned so wrapped labels read well */
 .sidebar-row:has(.icon-button) {
@@ -718,10 +752,6 @@ overflow: hidden;
     flex-shrink: 0;
     color: var(--vscode-descriptionForeground);
     font-size: 11px;
-}
-/* a place an import is written, under its file: dimmer, so it reads as detail */
-.sidebar-line {
-    color: var(--vscode-descriptionForeground);
 }
 /* "hidden in", before an arrow end that's a strip: dim, like a note */
 .sidebar-hidden {

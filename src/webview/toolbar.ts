@@ -3,7 +3,8 @@ import { EdgeKind } from '../graph/types';
 import { ArrowMode } from '../layout/saved';
 import { isRuntimeKind, kindWords } from './arrowElements';
 import { makeElement, makeIconButton } from './dom';
-import { makeArrowsIcon, makeFitIcon, makeResetIcon, makeSettingsIcon } from './icons';
+import { goBack, goForward, showHistoryButtons } from './history';
+import { makeArrowsIcon, makeBackIcon, makeFitIcon, makeForwardIcon, makeResetIcon, makeSettingsIcon } from './icons';
 import { closePageMenu, closePageMenuOutside } from './pageMenu';
 import { hasKind, redraw, view, vscode } from './view';
 import { fitToView } from './viewport';
@@ -22,6 +23,7 @@ const ARROW_KIND_OPTIONS: { kind: EdgeKind; name: string; title: string }[] = [
     { kind: 'import', name: 'Imports', title: 'One box importing another' },
     { kind: 'event', name: 'Events', title: 'One box emitting an event that another listens for' },
     { kind: 'message', name: 'Messages', title: 'One box posting a message that another handles' },
+    { kind: 'request', name: 'Requests', title: 'One box making a web request that another handles' },
 ];
 
 /**
@@ -217,13 +219,24 @@ function makePopupRow(label: string, title: string): { row: HTMLElement; control
 }
 
 /**
- * Fills in the toolbar in the top-left corner, all icons: reset and fit, then the arrow settings, then a settings
- * button at the end whose popup holds setup that's rarely changed, like the language model. Runs once, since its
- * buttons never change.
+ * Fills in the toolbar in the top-left corner, all icons: back and forward, reset and fit, then the arrow settings,
+ * then a settings button at the end whose popup holds setup that's rarely changed, like the language model. Runs once,
+ * since its buttons never change.
  * @returns The settings popup, empty, for that setup to go in.
  */
 export function drawToolbar(): HTMLElement {
     const toolbar = document.getElementById('toolbar')!;
+
+    // back and forward through what's been selected, first, like a browser's; in the toolbar so they work even with
+    // nothing selected. Whether each has somewhere to go is shown on every redraw
+    const back = makeIconButton(makeBackIcon(), 'Back (Alt+Left)', goBack);
+    back.id = 'history-back';
+    toolbar.appendChild(back);
+    const forward = makeIconButton(makeForwardIcon(), 'Forward (Alt+Right)', goForward);
+    forward.id = 'history-forward';
+    toolbar.appendChild(forward);
+    showHistoryButtons();
+    toolbar.appendChild(makeDivider());
 
     const reset = makeIconButton(makeResetIcon(), 'Reset layout', handleToolbarReset);
     toolbar.appendChild(reset);
@@ -257,8 +270,8 @@ export function drawToolbar(): HTMLElement {
     }
     showArrowMode();
 
-    // which kinds of arrows draw: one button per kind, pressed while it's shown, each with a piece of its line, solid or
-    // dashed
+    // which kinds of arrows draw: one button per kind, pressed while it's shown, each with a piece of its line, solid
+    // or dashed
     const types = makePopupRow('Types', 'Which kinds of links draw as arrows');
     arrows.appendChild(types.row);
     for (const option of ARROW_KIND_OPTIONS) {

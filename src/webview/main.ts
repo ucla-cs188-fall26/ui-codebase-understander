@@ -6,12 +6,13 @@ import { fitCamera } from '../layout/camera';
 import { boundsOf, Position, Rect, subtractRect } from '../layout/geometry';
 import { arrowTouches, arrowZIndex, boxesUnderArrow, boxZIndexes, nodeOfEnd, placeBoxes, placeStrips, Strip, visibleEdges } from '../layout/place';
 import { fromSaved } from '../layout/saved';
-import { buildGraphInfo, createLayoutState, holdPages, layOutChildren, listPages, resetNode } from '../layout/state';
+import { buildGraphInfo, createLayoutState, holdPages, layOutChildren, listPages, resetLayout } from '../layout/state';
 import { ExtensionToWebview, FlowGraphMessage, FlowScenario, modelKey, ModelOption } from '../messages';
 import { FADE_BANDS, FADE_STEP, isSelectedEdge, makeArrow, resetArrowIds } from './arrowElements';
 import { makeElement, makeIconButton, placeAt } from './dom';
+import { handleHistoryButtons, handleHistoryKeys, noteSelection } from './history';
 import { makeFitIcon, makeGripIcon, makeResizeIcon } from './icons';
-import { draggedId, handleClick, handlePointerDown, handlePointerMove, handlePointerUp } from './input';
+import { draggedId, handleClick, handlePointerDown, handlePointerMove, handlePointerUp, isMovingBox } from './input';
 import { makePageCounter } from './pageMenu';
 import { clearSelectionIfClosedAway, drawSidebar } from './sidebar';
 import { applyStyle } from './style';
@@ -28,7 +29,7 @@ const DRAG_RAISE = 100000;
 /**
  * Makes one box element.
  * @param label The text inside the box.
- * @param kind A class for styling: 'repo', 'directory', or 'file'.
+ * @param kind A class for styling: 'repo', 'directory', 'file' or 'external'.
  * @param rect Where it goes, in pixels.
  * @returns The element, absolutely positioned. Not on the page until someone appends it.
  */
@@ -217,7 +218,7 @@ function drawGraph(): void {
         const titleBar = box.querySelector('.box-title')!;
 
         // anything that can hold children gets an arrow to open or close it, except the root, which is always open
-        if (node.kind !== 'file' && id !== ROOT_ID) {
+        if (node.childCount > 0 && id !== ROOT_ID) {
             const chevron = makeElement('span', 'chevron', isOpen ? '▾' : '▸');
             titleBar.prepend(chevron);
         }
@@ -245,8 +246,12 @@ function drawGraph(): void {
         world.appendChild(box);
     }
 
-    // keep the sidebar in step with the selection
-    drawSidebar();
+    // note the selection for back and forward, then keep the sidebar in step with it; not on every move of a drag or
+    // resize, which changes nothing in it, so rebuilding it then would be wasted work
+    noteSelection();
+    if (!isMovingBox()) {
+        drawSidebar();
+    }
 
     // whatever changed, store it for next time
     scheduleSave();
@@ -592,7 +597,7 @@ function handleMessage(event: MessageEvent<ExtensionToWebview>): void {
 
     // the user ran Reset Layout: everything back to the default, including the view
     if (event.data.type === 'resetLayout' && view.info !== undefined) {
-        resetNode(view.state, view.info, ROOT_ID);
+        resetLayout(view.state, view.info);
         clearSelectionIfClosedAway();
         view.camera = { x: 0, y: 0, scale: 1 };
         applyCamera();
@@ -613,6 +618,10 @@ document.body.addEventListener('click', handleClick);
 
 // the other files redraw through this, so they don't have to import this one
 setRedraw(drawGraph);
+
+// back and forward through what's been selected, from the keyboard and the mouse's side buttons
+document.addEventListener('keydown', handleHistoryKeys);
+document.addEventListener('mouseup', handleHistoryButtons);
 
 applyStyle();
 fillModelSettings(drawToolbar());

@@ -11,7 +11,19 @@ export interface OpenMessage {
     type: 'open';
     path: string; // repo-relative, like the node's path
     kind: NodeKind; // so the extension knows whether to open or reveal without checking the disk
-    lines?: LineRange; // for a file, the lines to select and bring into view
+}
+
+// one place in a file, for the extension to open or list
+export interface Place {
+    path: string; // repo-relative
+    lines: LineRange;
+}
+
+// sent by the webview to go to where a link is written: the place itself, or for several, the first, with VS Code's
+// peek view listing them all
+export interface OpenPlacesMessage {
+    type: 'openPlaces';
+    places: Place[];
 }
 
 // sent by the webview after the layout or camera changes, to be stored for next time
@@ -118,5 +130,5 @@ export interface StyleMessage {
     colors: StyleColors;
 }
 
-export type WebviewToExtension = ReadyMessage | OpenMessage | OpenFlowMessage | SaveLayoutMessage | RequestResetMessage | DiscoverModelsMessage | SelectModelMessage | GenerateFlowsMessage;
+export type WebviewToExtension = ReadyMessage | OpenMessage | OpenPlacesMessage | OpenFlowMessage | SaveLayoutMessage | RequestResetMessage | DiscoverModelsMessage | SelectModelMessage | GenerateFlowsMessage;
 export type ExtensionToWebview = GraphMessage | FlowGraphMessage | ResetLayoutMessage | ModelsMessage | FlowResultsMessage | StyleMessage;

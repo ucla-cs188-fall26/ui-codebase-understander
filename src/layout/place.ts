@@ -1,12 +1,14 @@
 import { Edge, EdgeKind, ROOT_ID } from '../graph/types';
 import { getLineage } from '../analysis/lookups';
 import { isInside } from '../analysis/edges';
+import { EXTERNAL_ID } from '../graph/external';
 import { overlapsWithGap, Position, Rect } from './geometry';
+import { outsideRect } from './outside';
 import { arrangeShown, boxSize, childOrigin, GraphInfo, HEADER, hiddenSides, LayoutState, PADDING, roomForStrips, STRIP_THICKNESS, StripSide } from './state';
 
 /**
  * Works out where every visible box sits on the page, from homes that are relative to their parents. The root is a box
- * too, around everything.
+ * too, around everything in the folder, and the External box, if there is one, sits beside it.
  * @param state The view state. Every open box's shown children must have homes.
  * @param info The graph lookups.
  * @param origin Where the root's top-left goes on the page.
@@ -34,6 +36,17 @@ export function placeBoxes(state: LayoutState, info: GraphInfo, origin: Position
     rects.set(ROOT_ID, { x: origin.x, y: origin.y, width: rootSize.width, height: rootSize.height });
     const rootOffset = childOrigin(state, info, ROOT_ID);
     placeChildren(ROOT_ID, { x: origin.x + rootOffset.x, y: origin.y + rootOffset.y });
+
+    // External, for what the code reaches outside the folder, beside the repo's box where the user put it, then
+    // everything inside it
+    if (info.nodesById.has(EXTERNAL_ID)) {
+        const rect = outsideRect(state.outside, rects.get(ROOT_ID)!, boxSize(state, info, EXTERNAL_ID));
+        rects.set(EXTERNAL_ID, rect);
+        if (state.expanded.has(EXTERNAL_ID)) {
+            const offset = childOrigin(state, info, EXTERNAL_ID);
+            placeChildren(EXTERNAL_ID, { x: rect.x + offset.x, y: rect.y + offset.y });
+        }
+    }
     return rects;
 }
 

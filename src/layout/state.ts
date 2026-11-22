@@ -1,9 +1,11 @@
 import { Edge, EdgeKind, Graph, Node, ROOT_ID } from '../graph/types';
 import { isInside, liftEdges } from '../analysis/edges';
+import { EXTERNAL_ID } from '../graph/external';
 import { getLineage, indexChildren, indexNodes } from '../analysis/lookups';
 import { computeIndegrees, sortAllChildren } from '../analysis/metrics';
 import { defaultLayout, GAP } from './defaultLayout';
 import { Position, Rect, Size } from './geometry';
+import { OutsidePlacement, placementOf } from './outside';
 import { cellKey, cellOf, cornerOf, cutAlong, drawnFrom, spansNoMore } from './cuts';
 import { nodeSize } from './size';
 import { squishHorizontally, squishVertically, tightHeight, tightWidth } from './squish';
@@ -80,6 +82,7 @@ export interface LayoutState {
     pushes: Map<string, Pushes>; // how each box moved its siblings as it changed size, so changing back undoes it
     owed: Map<string, Position>; // how far a box still has to move back, where something open was in its way
     heldSizes: Map<string, Size>; // resized directories drawn bigger than their open size so their page fits; not saved
+    outside: OutsidePlacement | undefined; // where the External box was moved to, beside the repo's; undefined until then
 }
 
 /**
@@ -199,6 +202,7 @@ export function createLayoutState(): LayoutState {
         pushes: new Map(),
         owed: new Map(),
         heldSizes: new Map(),
+        outside: undefined,
     };
 }
 
@@ -220,6 +224,7 @@ export function copyLayoutState(state: LayoutState): LayoutState {
         pushes: new Map(state.pushes),
         owed: new Map(state.owed),
         heldSizes: new Map(state.heldSizes),
+        outside: state.outside,
     };
 }
 
@@ -514,8 +519,11 @@ export function placedChildRects(state: LayoutState, info: GraphInfo, parentId: 
  * @param change The change itself, like opening, closing, or resizing the box.
  */
 export function changeSize(state: LayoutState, info: GraphInfo, id: string, change: () => void): void {
-    // the box and everything around it, up to (not including) the root, which has no siblings to move
-    const lineage = getLineage(id, info.nodesById).slice(0, -1);
+    // the box and everything around it, up to (not including) the top-level box it's in, which has no siblings to move:
+    // the root, or External
+    const fullLineage = getLineage(id, info.nodesById);
+    const top = fullLineage[fullLineage.length - 1];
+    const lineage = fullLineage.slice(0, -1);
     const before = new Map<string, Size>();
     for (const nodeId of lineage) {
         before.set(nodeId, boxSize(state, info, nodeId));
@@ -530,7 +538,7 @@ export function changeSize(state: LayoutState, info: GraphInfo, id: string, chan
         moveSiblingsForSize(state, info, nodeId, before.get(nodeId)!, now);
         growResizedParent(state, info, nodeId, before.get(nodeId)!, now);
     }
-    holdCurrentPage(state, info, ROOT_ID);
+    holdCurrentPage(state, info, top);
 }
 
 /**
@@ -1297,8 +1305,8 @@ function fitPageToSize(state: LayoutState, info: GraphInfo, id: string): boolean
     }
     const rects = placedChildRects(state, info, id);
 
-    // cut from the current page's top-left in a direction the user turned in, and otherwise from the layout's edge, so a
-    // left or top strip only ever comes from turning right or down
+    // cut from the current page's top-left in a direction the user turned in, and otherwise from the layout's edge, so
+    // a left or top strip only ever comes from turning right or down
     const past = hiddenSides(state, info, id);
     const kept = pageOrigin(state, id);
     const anchor = { x: past.left.length > 0 ? kept.x : Infinity, y: past.top.length > 0 ? kept.y : Infinity };
@@ -1551,4 +1559,33 @@ export function closeNode(state: LayoutState, info: GraphInfo, id: string): void
         state.expanded.delete(id);
     }
     changeSize(state, info, id, close);
+}
+
+/**
+ * Puts the whole view back to how it first looked: the repo's box and the External box reset and closed, External back
+ * in its default place beside the repo's box.
+ * @param state The view state.
+ * @param info The graph lookups.
+ */
+export function resetLayout(state: LayoutState, info: GraphInfo): void {
+    resetNode(state, info, ROOT_ID);
+    if (info.nodesById.has(EXTERNAL_ID)) {
+        resetNode(state, info, EXTERNAL_ID);
+        closeNode(state, info, EXTERNAL_ID);
+    }
+    state.outside = undefined;
+}
+
+/**
+ * Moves the External box, the way dragging it does, to wherever it's drawn beside the repo's box. It keeps its gap
+ * from the repo's box from then on, however either one grows.
+ * @param state The view state. External's place changes.
+ * @param info The graph lookups.
+ * @param repo The repo's box, as drawn.
+ * @param position Where External's top-left is drawn now.
+ * @param pushOff True to push it off the repo's box if it's dropped on it; false while it's being dragged.
+ */
+export function moveOutside(state: LayoutState, info: GraphInfo, repo: Rect, position: Position, pushOff: boolean): void {
+    const size = boxSize(state, info, EXTERNAL_ID);
+    state.outside = placementOf({ x: position.x, y: position.y, width: size.width, height: size.height }, repo, pushOff);
 }

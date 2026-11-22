@@ -27,17 +27,18 @@ const KIND_WORDS: Record<EdgeKind, KindWords> = {
     import: { one: 'import', many: 'imports', heading: 'Imports' },
     event: { one: 'event', many: 'events', heading: 'Events' },
     message: { one: 'message', many: 'messages', heading: 'Messages' },
+    request: { one: 'request', many: 'requests', heading: 'Requests' },
     flow: { one: 'step', many: 'steps', heading: 'Steps' },
 };
 
 // kinds of links that only happen when the code runs, like an event firing, rather than being part of its structure,
 // like an import. They draw dashed, so they stand out from the structure; a new kind joins one family or the other
-const RUNTIME_KINDS: EdgeKind[] = ['event', 'message'];
+const RUNTIME_KINDS: EdgeKind[] = ['event', 'message', 'request'];
 
 /**
  * Checks whether a kind of arrow is a link that only happens at runtime.
  * @param kind The kind.
- * @returns True for events and messages; false for imports.
+ * @returns True for events, messages and web requests; false for imports.
  */
 export function isRuntimeKind(kind: EdgeKind): boolean {
     return RUNTIME_KINDS.includes(kind);
@@ -52,25 +53,40 @@ export function kindWords(kind: EdgeKind): KindWords {
     return KIND_WORDS[kind];
 }
 
+// how many names an arrow's hover text lists before "and N more"; the sidebar lists them all
+const TITLE_NAMES = 3;
+
 /**
- * Says what an arrow stands for, on hover: how many of its kind, and for events and messages, their names, since the
- * name is what links the two ends.
+ * Says what an arrow stands for, on hover: how many of its kind, and for events, messages and requests, the first few
+ * names, since the name is what links the two ends.
  * @param edge The arrow's edge.
- * @returns Like "2 imports", or "2 events: saved, cleared".
+ * @returns Like "2 imports", "2 events: saved, cleared", or "62 requests: GET /api/v1/event, ..., and 59 more".
  */
 function arrowTitle(edge: VisibleEdge): string {
     const words = kindWords(edge.kind);
     let title = edge.count + ' ' + (edge.count === 1 ? words.one : words.many);
     const names: string[] = [];
     for (const graphEdge of edge.edges) {
-        if (graphEdge.name !== undefined && !names.includes(graphEdge.name)) {
-            names.push(graphEdge.name);
+        if (graphEdge.name !== undefined && !names.includes(shownName(graphEdge.name))) {
+            names.push(shownName(graphEdge.name));
         }
     }
-    if (names.length > 0) {
+    if (names.length > TITLE_NAMES) {
+        title += ': ' + names.slice(0, TITLE_NAMES).join(', ') + ', and ' + (names.length - TITLE_NAMES) + ' more';
+    } else if (names.length > 0) {
         title += ': ' + names.join(', ');
     }
     return title;
+}
+
+/**
+ * Writes an edge's name the way people read it: a request's URL without the * in front that stands for a base URL
+ * the code doesn't spell out.
+ * @param name The name, which for a request is its method and URL.
+ * @returns Like GET /api/v1/event; any other name as it is.
+ */
+function shownName(name: string): string {
+    return name.replace(/(^|\s)\*+(?=\/)/, '$1');
 }
 
 /**
@@ -78,7 +94,8 @@ function arrowTitle(edge: VisibleEdge): string {
  * @param arrow The arrow, from placeArrows, in page coordinates.
  * @param edge The edge it draws, so clicking it can select it, with how many of the graph's edges it stands for.
  * @param zIndex How high it paints, from arrowZIndex.
- * @param under The boxes it passes under, from boxesUnderArrow, in page coordinates; it's cut out where it crosses them.
+ * @param under The boxes it passes under, from boxesUnderArrow, in page coordinates; it's cut out where it crosses
+ *   them.
  * @param faint True to draw it faintly, for an arrow that isn't the selected box's in the default arrow setting.
  * @param uncovered An area where nothing fades it, like a dragged box it's drawn on, which paints on top of the boxes
  *   around it; undefined for none.

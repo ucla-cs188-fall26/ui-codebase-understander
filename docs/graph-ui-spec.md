@@ -91,14 +91,32 @@ https://claude.ai/artifact/DLHXKwPJQ7TnTfUB5G27DG
 - Each box is one step lighter, toward the theme's text color, than the box around it. Folders have an accent bar down their left edge and a faint tint in their title; files stay neutral.
 - Folder, file, arrow, and highlight colors can be set in VS Code's settings (`codeflow.*`); empty ones follow the theme. Changes apply to an open graph right away.
 - A directory and everything inside it paint as one unit, in layout order, left to right, except a box being dragged.
-- The toolbar holds only icons: reset, fit, arrows, settings. Arrows and settings each open a popup, one at a time; clicking outside or Escape closes it.
+- The toolbar holds only icons: back, forward, reset, fit, arrows, settings. Arrows and settings each open a popup, one at a time; clicking outside or Escape closes it.
 - The box under the mouse gets a brighter border, unless it's selected or something is being dragged, panned, or resized. A selected box's border and a selected arrow are the same yellow.
 
 ## Other
 
 - Scrolling always zooms the whole graph. Directories don't scroll; their pages turn only by clicking a strip.
 - Positions are saved per workspace and survive closing the graph.
-- The sidebar lists what the selected box imports and what imports it, grouped the way its arrows are (the depth setting), most imports first, with counts. A folder row opens to what's inside it.
-- Selecting an arrow shows its two ends and its import count, then the files at each end, grouped by the folders inside each end's box.
-- A file row's open button opens the file. Opening the row (▸) lists each place the import is written; clicking one opens the file with that line selected.
+- **Back** and **forward** (toolbar, Alt+Left/Right, mouse side buttons) step through the last 50 selections.
 - **Reset layout** returns to the default layout and sizes, with everything inside closed: the whole graph (after confirming), or one selected node, which stays open or closed.
+
+## Links
+
+- Four kinds, each its own arrow: **imports**, **events** (`emit`/`on` with the same name), **messages** (`postMessage` with a type the receiver checks), and **requests** (`fetch` or `client.get(...)` matched to an Express-style route, following mounted routers).
+- Imports draw solid; the rest, which only happen at runtime, draw dashed.
+- Only imports decide box sizes and the default layout.
+- **Types** in the arrow settings turns kinds on and off. Kinds the folder has none of are off and can't be turned on.
+- Imports follow tsconfig/jsconfig path aliases. Files the `.gitignore` files ignore aren't drawn.
+
+## External
+
+- Requests nothing in the folder handles go to an **External** box beside the repo's, nested by URL path, with a box per method.
+- It can be dragged to any side of the repo's box and keeps its gap as either grows; dropped on it, it's pushed off.
+
+## Sidebar
+
+- Selecting a box lists, for each kind shown, what it links to and what links to it, grouped like its arrows (the depth setting), with counts. Selecting an arrow lists the files at each end.
+- A row only expands to what's inside it.
+- The ↗ button always shows the proof of its row: the lines the links are written on, in whichever file they are; several open in VS Code's peek view. "Times imported" has one too.
+- File and folder icons open the file or reveal the folder.

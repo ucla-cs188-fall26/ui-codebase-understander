@@ -1,6 +1,7 @@
 import { EdgeKind } from '../graph/types';
 import { Camera } from './camera';
 import { Position, Size } from './geometry';
+import { OutsidePlacement } from './outside';
 import { createLayoutState, GraphInfo, LayoutState, Page, PageCell } from './state';
 import { Pushes } from './push';
 
@@ -9,7 +10,7 @@ export type ArrowMode = 'hidden' | 'default' | 'full';
 
 // the kinds of arrows the arrow settings can switch on and off, in order. A kind shows when the repo has some and the
 // user hasn't turned it off, so a kind the repo starts having later shows up on its own
-export const ARROW_KINDS: EdgeKind[] = ['import', 'event', 'message'];
+export const ARROW_KINDS: EdgeKind[] = ['import', 'event', 'message', 'request'];
 
 // the layout state and camera in plain arrays, since messages and VS Code's storage only carry JSON-like data
 export interface SavedLayout {
@@ -22,6 +23,7 @@ export interface SavedLayout {
     openSizes: [string, Size][];
     pushes?: [string, Pushes][]; // missing from layouts saved before boxes remembered their pushes
     owed?: [string, Position][]; // the same
+    outside?: OutsidePlacement; // where the External box was moved to; missing when it hasn't been
     camera: Camera;
     arrowMode?: ArrowMode; // missing from layouts saved before the setting existed
     arrowDepth?: number; // the same; how many levels below the folder an arrow lives in its ends may go
@@ -48,6 +50,7 @@ export function toSaved(state: LayoutState, camera: Camera, arrowMode: ArrowMode
         openSizes: Array.from(state.openSizes.entries()),
         pushes: Array.from(state.pushes.entries()),
         owed: Array.from(state.owed.entries()),
+        outside: state.outside,
         camera: camera,
         arrowMode: arrowMode,
         arrowDepth: arrowDepth,
@@ -91,6 +94,7 @@ export function fromSaved(saved: SavedLayout, info: GraphInfo): { state: LayoutS
     // a box with no pushes saved makes room the usual way the next time it changes size
     restore(saved.pushes, state.pushes);
     restore(saved.owed, state.owed);
+    state.outside = saved.outside;
 
     // pages saved before resizing could change them have no anchor or natural size: they were cut from the layout's
     // top-left, at the size they are; ones saved before pages were drawn from their boxes are drawn from their grid

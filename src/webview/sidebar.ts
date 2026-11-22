@@ -1,27 +1,27 @@
 import { connections, isInside } from '../analysis/edges';
 import { getLineage } from '../analysis/lookups';
-import { Edge, EdgeKind, LineRange, NodeKind } from '../graph/types';
+import { EXTERNAL_ID } from '../graph/external';
+import { Edge, EdgeKind, NodeKind, ROOT_ID } from '../graph/types';
+import { Place } from '../messages';
 import { groupInside, groupLinks, LinkGroup, nodeOfEnd } from '../layout/place';
 import { resetNode, showNode } from '../layout/state';
 import { kindWords } from './arrowElements';
 import { makeElement, makeTextButton } from './dom';
-import { makeCloseIcon, makeOpenIcon, makeResetIcon } from './icons';
+import { makeCloseIcon, makeFileIcon, makeFolderIcon, makeOpenIcon, makeResetIcon } from './icons';
 import { redraw, shownKinds, view, vscode } from './view';
 import { centerOn } from './viewport';
 
 // the sidebar: the selected box's or arrow's details, and the lists of what it connects to
 
-// how the sidebar talks about each kind of link: a box's two lists of what it links to, what each list means, what a
-// file row's toggle opens to, and what the files at an arrow's two ends are doing
+// how the sidebar talks about each kind of link: a box's two lists of what it links to, what each list means, and
+// what the files at an arrow's two ends are doing
 interface KindSidebar {
     outgoing: string;
     outgoingHint: string;
     incoming: string;
     incomingHint: string;
-    linesHint: string;
     fromHint: string;
     toHint: string;
-    names: string; // what the names an arrow carries are called
 }
 const KIND_SIDEBAR: Record<EdgeKind, KindSidebar> = {
     import: {
@@ -29,40 +29,40 @@ const KIND_SIDEBAR: Record<EdgeKind, KindSidebar> = {
         outgoingHint: 'What this depends on, by importing it',
         incoming: 'Imported by',
         incomingHint: 'What depends on this, by importing it',
-        linesHint: 'See lines imported',
         fromHint: 'Where the arrow starts: what does the importing',
         toHint: 'What the arrow points at: what gets imported',
-        names: 'Names',
     },
     event: {
         outgoing: 'Sends events to',
         outgoingHint: 'What listens for the events this emits',
         incoming: 'Gets events from',
         incomingHint: 'What emits the events this listens for',
-        linesHint: 'See lines emitting',
         fromHint: 'Where the arrow starts: what emits',
         toHint: 'What the arrow points at: what listens',
-        names: 'Event names',
     },
     message: {
         outgoing: 'Sends messages to',
         outgoingHint: 'What handles the messages this posts',
         incoming: 'Gets messages from',
         incomingHint: 'What posts the messages this handles',
-        linesHint: 'See lines posting',
         fromHint: 'Where the arrow starts: what posts',
         toHint: 'What the arrow points at: what handles it',
-        names: 'Message types',
+    },
+    request: {
+        outgoing: 'Sends requests to',
+        outgoingHint: 'What handles the web requests this makes',
+        incoming: 'Gets requests from',
+        incomingHint: 'What makes the web requests this handles',
+        fromHint: 'Where the arrow starts: what makes the request',
+        toHint: 'What the arrow points at: what handles it',
     },
     flow: {
         outgoing: 'Leads to',
         outgoingHint: 'The steps after this one',
         incoming: 'Comes from',
         incomingHint: 'The steps before this one',
-        linesHint: 'See lines',
         fromHint: 'Where the arrow starts',
         toHint: 'What the arrow points at',
-        names: 'Names',
     },
 };
 
@@ -94,28 +94,44 @@ export function drawSidebar(): void {
     // what you can do with this node, before the details you read
     const actions = makeElement('div', 'sidebar-actions');
 
-    // short labels so both buttons fit on one line; the tooltip says it in full
-    const open = makeOpenButton(node.path, node.kind, node.kind === 'file' ? 'Open' : 'Show');
-    actions.appendChild(open);
+    // short labels so both buttons fit on one line; the tooltip says it in full. What's outside the folder can't be
+    // opened in the editor or shown in the Explorer
+    const isOutside = node.kind === 'external';
+    if (!isOutside) {
+        const open = makeOpenButton(node.path, node.kind, node.kind === 'file' ? 'Open' : 'Show');
+        actions.appendChild(open);
+    }
 
-    // a directory resets everything inside it; a file only has its size to reset
-    const reset = makeTextButton(makeResetIcon(), node.kind === 'file' ? 'Reset size' : 'Reset layout');
-    reset.title = node.kind === 'file' ? 'Put this box back to its default size' : 'Reset everything inside this box';
+    // a directory resets everything inside it; a box with nothing inside, like a file, only has its size to reset
+    const isLeaf = node.childCount === 0;
+    const reset = makeTextButton(makeResetIcon(), isLeaf ? 'Reset size' : 'Reset layout');
+    reset.title = isLeaf ? 'Put this box back to its default size' : 'Reset everything inside this box';
     reset.addEventListener('click', handleResetClick);
     actions.appendChild(reset);
 
     sidebar.appendChild(actions);
 
-    const pathRow = addDetail(sidebar, 'Path', node.path);
+    // where it is: its path in the folder, or for what's outside, the URL it stands for
+    const pathRow = addDetail(sidebar, isOutside ? 'Where' : 'Path', node.path);
     pathRow.querySelector('.sidebar-value')!.replaceChildren(pathWithBreaks(node.path));
 
     // the same small arrow as the import lists, as a second way to open it right where you're reading
-    pathRow.appendChild(makeOpenButton(node.path, node.kind));
+    if (!isOutside) {
+        pathRow.appendChild(makeOpenButton(node.path, node.kind));
+    }
     addDetail(sidebar, 'Kind', node.kind);
-    if (node.kind !== 'file') {
+    if (node.childCount > 0) {
         addDetail(sidebar, 'Children', String(node.childCount));
     }
-    addDetail(sidebar, 'Times imported', String(view.info.indegrees.get(view.selectedId!)));
+    if (!isOutside) {
+        const imported = addDetail(sidebar, 'Times imported', String(view.info.indegrees.get(view.selectedId!)));
+
+        // its proof: every line outside this box that imports something in it
+        const importLines = importPlacesInto(view.selectedId!);
+        if (importLines.length > 0) {
+            imported.appendChild(makePlacesButton(importLines, 'import'));
+        }
+    }
 
     // a pair of lists for each kind that shows as arrows, for every box, with "None" where a box has none, so the lists
     // stay in the same places from box to box. Kinds the repo lacks, or the user turned off, aren't listed
@@ -144,54 +160,37 @@ function addKindLists(sidebar: HTMLElement, boxId: string, kind: EdgeKind): void
 
     const linked = connections(boxId, edges, info.nodesById);
 
-    // every place each file row's link is written, in the order they're written, listed under the row when it's
-    // opened. Under the first list, like "Imports", the places inside this box that link to the row's file; under the
-    // second, like "Imported by", the lines in the row's file that link to something in this box
-    const outgoingAt = new Map<string, ImportLine[]>();
-    const incomingAt = new Map<string, ImportLine[]>();
+    // a row's button shows the proof of what the row says: the lines its links are written on, in whichever file they
+    // are. Under the first list, like "Imports", that's in this box; under the second, like "Imported by", in the row's
+    // file or folder
+    const outgoingPlaces = new Map<string, Place[]>();
+    const incomingPlaces = new Map<string, Place[]>();
     for (const edge of edges) {
         if (edge.lines === undefined) {
             continue;
         }
         const fromInside = isInside(edge.from, boxId, info.nodesById);
         const toInside = isInside(edge.to, boxId, info.nodesById);
-        if (toInside && !fromInside) {
-            // the file in this box it links to
-            addImportLine(incomingAt, edge.from, { path: edge.from, lines: edge.lines, label: lineLabel(boxId, edge.to, edge) });
-        }
+        const place = { path: edge.from, lines: edge.lines };
         if (fromInside && !toInside) {
-            // the file in this box that links to it
-            addImportLine(outgoingAt, edge.to, { path: edge.from, lines: edge.lines, label: lineLabel(boxId, edge.from, edge) });
+            addPlaceUpTo(outgoingPlaces, edge.to, ROOT_ID, place);
+        }
+        if (toInside && !fromInside) {
+            addPlaceUpTo(incomingPlaces, edge.from, ROOT_ID, place);
         }
     }
 
     const words = KIND_SIDEBAR[kind];
     addConnectionList(sidebar, words.outgoing, groupLinks(boxId, linked.outgoing, info, view.arrowDepth), {
         hint: words.outgoingHint,
-        lines: outgoingAt,
+        places: outgoingPlaces,
         kind: kind,
     });
     addConnectionList(sidebar, words.incoming, groupLinks(boxId, linked.incoming, info, view.arrowDepth), {
         hint: words.incomingHint,
-        lines: incomingAt,
+        places: incomingPlaces,
         kind: kind,
     });
-}
-
-/**
- * Writes how a place a link is written reads in a list: the file's path from a box, and for an event or message, its
- * name, since that's what links the two files.
- * @param boxId The box the path is from.
- * @param id The file the row names.
- * @param edge The link.
- * @returns Like "v1/events.js", or "store.ts: saved".
- */
-function lineLabel(boxId: string, id: string, edge: Edge): string {
-    const path = pathFrom(boxId, id);
-    if (edge.name === undefined) {
-        return path;
-    }
-    return path + ': ' + edge.name;
 }
 
 /**
@@ -226,17 +225,17 @@ function drawEdgeSidebar(sidebar: HTMLElement, selected: Edge): void {
         toCounts.set(edge.to, (toCounts.get(edge.to) ?? 0) + 1);
     }
 
-    // every line where each file at the start links to something at the other end, listed under its row when it's
-    // opened; and the names of the events or messages, in the order first seen
-    const fromLines = new Map<string, ImportLine[]>();
-    const names: string[] = [];
+    // the code that makes the arrow is the lines its links are written on, so every row's button shows the lines
+    // behind that part of it: under From, the lines in that file or folder; under To, the lines that reach it
+    const fromBox = nodeOfEnd(selected.from);
+    const toBox = nodeOfEnd(selected.to);
+    const fromPlaces = new Map<string, Place[]>();
+    const toPlaces = new Map<string, Place[]>();
     for (const edge of represented) {
         if (edge.lines !== undefined) {
-            // the file at the other end it links to
-            addImportLine(fromLines, edge.from, { path: edge.from, lines: edge.lines, label: lineLabel(nodeOfEnd(selected.to), edge.to, edge) });
-        }
-        if (edge.name !== undefined && !names.includes(edge.name)) {
-            names.push(edge.name);
+            const place = { path: edge.from, lines: edge.lines };
+            addPlaceUpTo(fromPlaces, edge.from, fromBox, place);
+            addPlaceUpTo(toPlaces, edge.to, toBox, place);
         }
     }
 
@@ -253,27 +252,58 @@ function drawEdgeSidebar(sidebar: HTMLElement, selected: Edge): void {
     addDetail(sidebar, 'To', '').querySelector('.sidebar-value')!.appendChild(makeEndLabel(selected.to, endPath(selected.to)));
     addDetail(sidebar, 'Kind', selected.kind);
     addDetail(sidebar, kindWords(selected.kind).heading, String(represented.length));
-    if (names.length > 0) {
-        addDetail(sidebar, KIND_SIDEBAR[selected.kind].names, names.join(', '));
-    }
 
     // section headings are plain, so a hidden end just says so in words
-    const fromBox = nodeOfEnd(selected.from);
-    const toBox = nodeOfEnd(selected.to);
     addConnectionList(sidebar, 'From', groupInside(fromBox, fromCounts, view.info!), {
         name: hiddenPrefix(selected.from) + endName(selected.from),
         hint: KIND_SIDEBAR[selected.kind].fromHint,
         relativeTo: fromBox,
-        lines: fromLines,
+        places: fromPlaces,
         kind: selected.kind,
     });
     addConnectionList(sidebar, 'To', groupInside(toBox, toCounts, view.info!), {
         name: hiddenPrefix(selected.to) + endName(selected.to),
         hint: KIND_SIDEBAR[selected.kind].toHint,
         relativeTo: toBox,
+        places: toPlaces,
         kind: selected.kind,
     });
     sidebar.classList.add('visible');
+}
+
+/**
+ * Finds every line outside a box that imports something in it: the proof of how many times it's imported.
+ * @param boxId The box.
+ * @returns The places, in edge order.
+ */
+function importPlacesInto(boxId: string): Place[] {
+    const info = view.info!;
+    const places: Place[] = [];
+    for (const edge of info.importEdges) {
+        if (edge.lines !== undefined && isInside(edge.to, boxId, info.nodesById) && !isInside(edge.from, boxId, info.nodesById)) {
+            places.push({ path: edge.from, lines: edge.lines });
+        }
+    }
+    return places;
+}
+
+/**
+ * Adds a place to the node it's about and every node above it, up to and including a box, so a row for any of them
+ * can show it.
+ * @param byRow Each row's places, by the row's id.
+ * @param id The node the place is about, like the file a link is written in or reaches.
+ * @param top The box to stop at.
+ * @param place The place.
+ */
+function addPlaceUpTo(byRow: Map<string, Place[]>, id: string, top: string, place: Place): void {
+    for (const nodeId of getLineage(id, view.info!.nodesById)) {
+        const places = byRow.get(nodeId) ?? [];
+        places.push(place);
+        byRow.set(nodeId, places);
+        if (nodeId === top) {
+            return;
+        }
+    }
 }
 
 /**
@@ -283,6 +313,7 @@ function drawEdgeSidebar(sidebar: HTMLElement, selected: Edge): void {
  */
 function addSidebarHeader(sidebar: HTMLElement, title: HTMLElement | DocumentFragment | Text): void {
     const header = makeElement('div', 'sidebar-header');
+
     const titleElement = document.createElement('span');
     titleElement.appendChild(title);
     header.appendChild(titleElement);
@@ -408,22 +439,19 @@ function pathWithBreaks(path: string): DocumentFragment {
     return fragment;
 }
 
-// one place an import is written: the file, its lines, and how its row reads
-interface ImportLine {
-    path: string;
-    lines: LineRange;
-    label: string; // the other file in the import, by its path from the box
-}
-
 /**
- * Writes a node's path from a box it's inside, so it's short: "v1/events.js" from app/api. The box itself is just its
- * name.
- * @param boxId The box.
- * @param id The node, inside the box or the box itself.
- * @returns The path from the box.
+ * Writes where a node is, in full: its path in the folder, or for what's outside it, what it stands for, since the
+ * External box's ids aren't paths.
+ * @param id The node.
+ * @returns Like src/app.ts; for an endpoint in External, its method and URL, like POST /api/v1/auth/login; or External
+ *   for the box itself.
  */
-function pathFrom(boxId: string, id: string): string {
-    return pathInside(boxId, id) ?? view.info!.nodesById.get(id)!.name;
+function fullPath(id: string): string {
+    const node = view.info!.nodesById.get(id)!;
+    if (node.kind !== 'external') {
+        return id;
+    }
+    return id === EXTERNAL_ID ? node.name : node.path;
 }
 
 /**
@@ -444,23 +472,8 @@ interface ListOptions {
     name?: string; // a box's name after the title, kept in its own case
     hint?: string; // what the list means, shown on hovering its title
     relativeTo?: string; // a box whose rows these are inside, so top rows show their path from it
-    lines?: Map<string, ImportLine[]>; // the places each file row's link is written, listed under it when opened
+    places?: Map<string, Place[]>; // the lines that prove each row, for its button to show
     kind?: EdgeKind; // the kind of link the rows count; imports if left out
-}
-
-/**
- * Adds a place an import is written to a row's list of them.
- * @param byRow Each row's places, by the row's id.
- * @param rowId The row.
- * @param line The place.
- */
-function addImportLine(byRow: Map<string, ImportLine[]>, rowId: string, line: ImportLine): void {
-    const known = byRow.get(rowId);
-    if (known !== undefined) {
-        known.push(line);
-    } else {
-        byRow.set(rowId, [line]);
-    }
 }
 
 /**
@@ -472,16 +485,39 @@ function addImportLine(byRow: Map<string, ImportLine[]>, rowId: string, line: Im
  */
 function makeOpenButton(path: string, kind: NodeKind, label = ''): HTMLButtonElement {
     let button: HTMLButtonElement;
+    // a file or folder icon, since the arrow icon means proof
+    const icon = kind === 'file' ? makeFileIcon() : makeFolderIcon();
     if (label !== '') {
-        button = makeTextButton(makeOpenIcon(), label);
+        button = makeTextButton(icon, label);
     } else {
         button = makeElement('button', 'icon-button');
-        button.appendChild(makeOpenIcon());
+        button.appendChild(icon);
     }
     button.title = kind === 'file' ? 'Open in editor' : 'Show in Explorer';
     button.dataset.path = path;
     button.dataset.kind = kind;
     button.addEventListener('click', handleOpenClick);
+    return button;
+}
+
+/**
+ * Makes a button that goes to where the selected box writes a link. With one place, it opens the file there; with
+ * several, it opens the first, and VS Code's peek view lists them all, with each one's code.
+ * @param places Where the link is written.
+ * @param kind The kind of link, for its hover text, like "See 3 import lines".
+ * @returns The button.
+ */
+function makePlacesButton(places: Place[], kind: EdgeKind): HTMLButtonElement {
+    const button = makeElement('button', 'icon-button');
+    button.appendChild(makeOpenIcon());
+    button.title = 'See ' + places.length + ' ' + kindWords(kind).one + (places.length === 1 ? ' line' : ' lines');
+
+    function goThere(event: MouseEvent): void {
+        // only go there: don't also select the row it sits in
+        event.stopPropagation();
+        vscode.postMessage({ type: 'openPlaces', places: places });
+    }
+    button.addEventListener('click', goThere);
     return button;
 }
 
@@ -497,7 +533,8 @@ function handleOpenClick(event: MouseEvent): void {
     vscode.postMessage({ type: 'open', path: button.dataset.path!, kind: button.dataset.kind as NodeKind });
 }
 
-// which rows in the sidebar's lists are open, as the list's title and the row's id; forgotten when the selection changes
+// which rows in the sidebar's lists are open, as the list's title and the row's id; forgotten when the selection
+// changes
 const openLinkRows = new Set<string>();
 
 // the box the open rows belong to
@@ -513,7 +550,6 @@ let openLinkRowsFor: string | undefined = undefined;
  */
 function addConnectionList(sidebar: HTMLElement, title: string, groups: LinkGroup[], options: ListOptions = {}): void {
     const relativeTo = options.relativeTo;
-    const lines = options.lines;
 
     const heading = makeElement('div', 'sidebar-section', title);
     if (options.name !== undefined) {
@@ -535,25 +571,22 @@ function addConnectionList(sidebar: HTMLElement, title: string, groups: LinkGrou
     // name, indented under them
     function topRowText(id: string): string {
         if (relativeTo === undefined) {
-            return id;
+            return fullPath(id);
         }
-        return pathInside(relativeTo, id) ?? id;
+        return pathInside(relativeTo, id) ?? fullPath(id);
     }
     function addRows(rows: LinkGroup[], level: number): void {
         for (const row of rows) {
             const key = title + ' ' + (options.name ?? '') + '\n' + row.id;
             const text = level === 0 ? topRowText(row.id) : view.info!.nodesById.get(row.id)!.name;
-            const rowLines = lines?.get(row.id) ?? [];
-            const canOpen = row.children.length > 0 || rowLines.length > 0;
-            sidebar.appendChild(makeLinkRow(row, text, level, key, canOpen, options.kind ?? 'import'));
+            const canOpen = row.children.length > 0;
+            sidebar.appendChild(makeLinkRow(row, text, level, key, canOpen, options.kind ?? 'import', options.places?.get(row.id)));
             if (openLinkRows.has(key)) {
                 addRows(row.children, level + 1);
-                for (const line of rowLines) {
-                    sidebar.appendChild(makeImportLineRow(line, level + 1));
-                }
             }
         }
     }
+
     addRows(groups, 0);
 }
 
@@ -566,11 +599,13 @@ function addConnectionList(sidebar: HTMLElement, title: string, groups: LinkGrou
  * @param key Which row it is, for remembering whether it's open.
  * @param canOpen Whether it has anything under it to open: rows inside it, or places its link is written.
  * @param kind The kind of link it counts.
+ * @param places The lines that prove the row, which its button shows; undefined for a row without a button.
  * @returns The row.
  */
-function makeLinkRow(row: LinkGroup, text: string, level: number, key: string, canOpen: boolean, kind: EdgeKind): HTMLElement {
+function makeLinkRow(row: LinkGroup, text: string, level: number, key: string, canOpen: boolean, kind: EdgeKind,
+    places: Place[] | undefined): HTMLElement {
     const link = makeElement('div', 'sidebar-link');
-    link.title = row.id; // the full path on hover
+    link.title = fullPath(row.id); // the full path on hover
     link.dataset.id = row.id;
     link.addEventListener('click', handleConnectionClick);
 
@@ -578,10 +613,6 @@ function makeLinkRow(row: LinkGroup, text: string, level: number, key: string, c
     const toggle = makeRowToggle(level);
     if (canOpen) {
         toggle.textContent = openLinkRows.has(key) ? '▾' : '▸';
-        // a file row opens to the lines its link is written on; a folder row to what's inside it
-        if (row.children.length === 0) {
-            toggle.title = KIND_SIDEBAR[kind].linesHint;
-        }
         function flip(event: MouseEvent): void {
             event.stopPropagation();
             if (openLinkRows.has(key)) {
@@ -603,8 +634,13 @@ function makeLinkRow(row: LinkGroup, text: string, level: number, key: string, c
     count.title = row.count + ' ' + (row.count === 1 ? words.one : words.many);
     link.appendChild(count);
 
-    const node = view.info!.nodesById.get(row.id)!;
-    link.appendChild(makeOpenButton(node.path, node.kind));
+    // the button shows the proof of what the row says: the lines its links are written on
+    if (places !== undefined && places.length > 0) {
+        link.appendChild(makePlacesButton(places, kind));
+    } else {
+        // the same room as a button, so every row's count lines up
+        link.appendChild(makeElement('span', 'sidebar-button-space'));
+    }
 
     return link;
 }
@@ -619,29 +655,6 @@ function makeRowToggle(level: number): HTMLElement {
     const toggle = makeElement('span', 'sidebar-toggle');
     toggle.style.paddingLeft = (level * 16) + 'px';
     return toggle;
-}
-
-/**
- * Makes a row for one place an import is written. Clicking it opens that file with the line selected.
- * @param line Where the import is.
- * @param level How deep it sits in the list, for its indent.
- * @returns The row.
- */
-function makeImportLineRow(line: ImportLine, level: number): HTMLElement {
-    const row = makeElement('div', 'sidebar-link sidebar-line');
-    row.title = 'Open ' + line.path + ' at line ' + line.lines.start;
-
-    // an empty spot where a toggle would be, so it lines up with the rows above
-    row.appendChild(makeRowToggle(level));
-
-    const text = makeElement('span', 'sidebar-link-text', line.label);
-    row.appendChild(text);
-
-    function open(): void {
-        vscode.postMessage({ type: 'open', path: line.path, kind: 'file', lines: line.lines });
-    }
-    row.addEventListener('click', open);
-    return row;
 }
 
 /**
