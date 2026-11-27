@@ -911,7 +911,7 @@ function placeUnplaced(state: LayoutState, info: GraphInfo, parentId: string, pl
     for (const id of unplaced) {
         sizes.set(id, boxSize(state, info, id));
     }
-    const positions = defaultLayout(unplaced, edges, sizes);
+    const positions = defaultLayout(unplaced, edges, sizes, CHILD_LIMIT);
 
     // new ones go below every placed box (at its current size), so nothing placed has to move
     let left = 0;
@@ -1478,13 +1478,38 @@ export function openNode(state: LayoutState, info: GraphInfo, id: string): void 
  * @param id The node to show.
  */
 export function showNode(state: LayoutState, info: GraphInfo, id: string): void {
-    // the lineage runs from the node up to the root
-    const lineage = getLineage(id, info.nodesById);
+    showNodes(state, info, [id]);
+}
 
+/**
+ * Brings several nodes into view at once, like showNode for each, but closing only jumps that none of them needs.
+ * Two nodes on different pages of one directory can't both show; the later one's page wins.
+ * @param state The view state.
+ * @param info The graph lookups.
+ * @param ids The nodes to show.
+ */
+export function showNodes(state: LayoutState, info: GraphInfo, ids: string[]): void {
     // what earlier jumps opened closes again, so jumping around doesn't crowd the graph
-    closeEarlierJumps(state, info, new Set(lineage));
+    const keep = new Set<string>();
+    for (const id of ids) {
+        for (const ancestorId of getLineage(id, info.nodesById)) {
+            keep.add(ancestorId);
+        }
+    }
+    closeEarlierJumps(state, info, keep);
 
-    // from the root down, each directory then the one inside it
+    for (const id of ids) {
+        openLineage(state, info, getLineage(id, info.nodesById));
+    }
+}
+
+/**
+ * Opens each directory in a lineage from the root down, turning each to the page the next one is on.
+ * @param state The view state.
+ * @param info The graph lookups.
+ * @param lineage From the node up to the root.
+ */
+function openLineage(state: LayoutState, info: GraphInfo, lineage: string[]): void {
     for (let i = lineage.length - 1; i >= 1; i--) {
         const parentId = lineage[i];
         if (!state.expanded.has(parentId)) {

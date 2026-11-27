@@ -33,7 +33,23 @@ function makeIcon(pathData: string, filledData: string = ''): SVGSVGElement {
  * @returns The icon.
  */
 export function makeArrowsIcon(): SVGSVGElement {
-    return makeIcon('M 6.5 8 H 14 M 10.5 4.5 L 14 8 L 10.5 11.5', 'M 1.5 8 A 2.5 2.5 0 1 0 6.5 8 A 2.5 2.5 0 1 0 1.5 8 Z');
+    return makeIcon('M 4.5 8 H 14 M 10.5 4.5 L 14 8 L 10.5 11.5', 'M 1.5 8 A 1.5 1.5 0 1 0 4.5 8 A 1.5 1.5 0 1 0 1.5 8 Z');
+}
+
+/**
+ * Draws an arrow up beside an arrow down, the sign for swapping two things.
+ * @returns The icon.
+ */
+export function makeSwapIcon(): SVGSVGElement {
+    return makeIcon('M 5 13 V 3 M 2 6 L 5 3 L 8 6 M 11 3 V 13 M 8 10 L 11 13 L 14 10');
+}
+
+/**
+ * Draws three dots joined by a bent line, the sign for flows: the line, then the dots, filled.
+ * @returns The icon.
+ */
+export function makeFlowIcon(): SVGSVGElement {
+    return makeIcon('M 3 12 L 8 4 L 13 12', 'M 1.5 12 A 1.5 1.5 0 1 0 4.5 12 A 1.5 1.5 0 1 0 1.5 12 Z M 6.5 4 A 1.5 1.5 0 1 0 9.5 4 A 1.5 1.5 0 1 0 6.5 4 Z M 11.5 12 A 1.5 1.5 0 1 0 14.5 12 A 1.5 1.5 0 1 0 11.5 12 Z');
 }
 
 /**

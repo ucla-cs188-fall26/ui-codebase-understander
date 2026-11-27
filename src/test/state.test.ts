@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { buildTree } from '../graph/build';
 import { overlapsWithGap } from '../layout/geometry';
-import { arrangeChildren, arrangeShown, boxSize, changeSize, buildGraphInfo, childOrigin, closeNode, createLayoutState, defaultSize, GraphInfo, LayoutState, HEADER, moveTo, openNode, PADDING, hiddenSides, resetNode, resizeTo, showNode, STRIP_THICKNESS } from '../layout/state';
+import { arrangeChildren, arrangeShown, boxSize, changeSize, buildGraphInfo, childOrigin, closeNode, createLayoutState, defaultSize, GraphInfo, LayoutState, HEADER, moveTo, openNode, PADDING, hiddenSides, resetNode, resizeTo, showNode, showNodes, STRIP_THICKNESS } from '../layout/state';
 import { placeBoxes, visibleEdges } from '../layout/place';
 import { fromSaved, toSaved } from '../layout/saved';
 import { dropAt } from '../layout/drop';
@@ -475,6 +475,42 @@ suite('jumping to a node', () => {
 
         // b was never pushed by a's growth for good: its home is back where it started, give or take rounding from
         // adding and taking away the same growth
+        for (const id of ['a', 'b']) {
+            assert.ok(Math.abs(state.homes.get(id)!.x - homesBefore.get(id)!.x) < 0.001);
+            assert.ok(Math.abs(state.homes.get(id)!.y - homesBefore.get(id)!.y) < 0.001);
+        }
+    });
+
+    test('shows several nodes at once, each with its folders open', () => {
+        const { info, state } = makeTwoBranches();
+
+        showNodes(state, info, ['a/x/f.ts', 'b/y/g.ts']);
+
+        assert.ok(state.expanded.has('a') && state.expanded.has('a/x'));
+        assert.ok(state.expanded.has('b') && state.expanded.has('b/y'));
+    });
+
+    test('closes only the jumps none of the new nodes needs, the way a jump keeps a shown flow open', () => {
+        const { info, state } = makeTwoBranches();
+        showNodes(state, info, ['a/x/f.ts', 'b/y/g.ts']);
+
+        // jumping to a/z/h.ts while the flow on b/y/g.ts is shown
+        showNodes(state, info, ['b/y/g.ts', 'a/z/h.ts']);
+
+        assert.ok(state.expanded.has('b/y') && state.expanded.has('a/z'));
+        assert.ok(!state.expanded.has('a/x'));
+    });
+
+    test('with no nodes, closes every jump and puts the boxes back, like clearing a flow', () => {
+        const { info, state } = makeTwoBranches();
+        const homesBefore = new Map(state.homes);
+
+        showNodes(state, info, ['a/x/f.ts', 'b/y/g.ts']);
+        showNodes(state, info, []);
+
+        for (const id of ['a', 'a/x', 'b', 'b/y']) {
+            assert.ok(!state.expanded.has(id));
+        }
         for (const id of ['a', 'b']) {
             assert.ok(Math.abs(state.homes.get(id)!.x - homesBefore.get(id)!.x) < 0.001);
             assert.ok(Math.abs(state.homes.get(id)!.y - homesBefore.get(id)!.y) < 0.001);

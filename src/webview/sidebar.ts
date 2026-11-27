@@ -4,12 +4,12 @@ import { EXTERNAL_ID } from '../graph/external';
 import { Edge, EdgeKind, NodeKind, ROOT_ID } from '../graph/types';
 import { Place } from '../messages';
 import { groupInside, groupLinks, LinkGroup, nodeOfEnd } from '../layout/place';
-import { resetNode, showNode } from '../layout/state';
+import { resetNode } from '../layout/state';
 import { kindWords } from './arrowElements';
 import { makeElement, makeTextButton } from './dom';
 import { makeCloseIcon, makeFileIcon, makeFolderIcon, makeOpenIcon, makeResetIcon } from './icons';
+import { handleConnectionClick } from './jump';
 import { redraw, shownKinds, view, vscode } from './view';
-import { centerOn } from './viewport';
 
 // the sidebar: the selected box's or arrow's details, and the lists of what it connects to
 
@@ -25,35 +25,35 @@ interface KindSidebar {
 const KIND_SIDEBAR: Record<EdgeKind, KindSidebar> = {
     import: {
         outgoing: 'Imports',
-        outgoingHint: 'What this depends on, by importing it',
+        outgoingHint: 'Files this imports',
         incoming: 'Imported by',
-        incomingHint: 'What depends on this, by importing it',
-        fromHint: 'Where the arrow starts: what does the importing',
-        toHint: 'What the arrow points at: what gets imported',
+        incomingHint: 'Files that import this',
+        fromHint: 'The importing side',
+        toHint: 'The imported side',
     },
     event: {
         outgoing: 'Sends events to',
-        outgoingHint: 'What listens for the events this emits',
+        outgoingHint: 'Files listening for events this emits',
         incoming: 'Gets events from',
-        incomingHint: 'What emits the events this listens for',
-        fromHint: 'Where the arrow starts: what emits',
-        toHint: 'What the arrow points at: what listens',
+        incomingHint: 'Files emitting events this listens for',
+        fromHint: 'The emitting side',
+        toHint: 'The listening side',
     },
     message: {
         outgoing: 'Sends messages to',
-        outgoingHint: 'What handles the messages this posts',
+        outgoingHint: 'Files handling messages this posts',
         incoming: 'Gets messages from',
-        incomingHint: 'What posts the messages this handles',
-        fromHint: 'Where the arrow starts: what posts',
-        toHint: 'What the arrow points at: what handles it',
+        incomingHint: 'Files posting messages this handles',
+        fromHint: 'The posting side',
+        toHint: 'The handling side',
     },
     request: {
         outgoing: 'Sends requests to',
-        outgoingHint: 'What handles the web requests this makes',
+        outgoingHint: 'Routes handling requests this makes',
         incoming: 'Gets requests from',
-        incomingHint: 'What makes the web requests this handles',
-        fromHint: 'Where the arrow starts: what makes the request',
-        toHint: 'What the arrow points at: what handles it',
+        incomingHint: 'Files making requests this handles',
+        fromHint: 'The requesting side',
+        toHint: 'The handling side',
     },
     flow: {
         outgoing: 'Leads to',
@@ -104,7 +104,7 @@ export function drawSidebar(): void {
     // a directory resets everything inside it; a box with nothing inside, like a file, only has its size to reset
     const isLeaf = node.childCount === 0;
     const reset = makeTextButton(makeResetIcon(), isLeaf ? 'Reset size' : 'Reset layout');
-    reset.title = isLeaf ? 'Put this box back to its default size' : 'Reset everything inside this box';
+    reset.title = isLeaf ? 'Back to the default size' : 'Reset the layout inside this box';
     reset.addEventListener('click', handleResetClick);
     actions.appendChild(reset);
 
@@ -648,20 +648,6 @@ function makeRowToggle(level: number): HTMLElement {
     const toggle = makeElement('span', 'sidebar-toggle');
     toggle.style.paddingLeft = (level * 16) + 'px';
     return toggle;
-}
-
-/**
- * Selects the node a sidebar row names, opening the boxes around it and turning each to the right page, so it can be
- * seen.
- * @param event The browser's mouse event. Its currentTarget is the row, which carries the node's id.
- */
-function handleConnectionClick(event: MouseEvent): void {
-    const id = (event.currentTarget as HTMLElement).dataset.id!;
-    showNode(view.state, view.info!, id);
-    view.selectedId = id;
-    view.selectedEdge = undefined;
-    redraw();
-    centerOn(id);
 }
 
 /**

@@ -4,6 +4,7 @@ import { Position, Size } from '../layout/geometry';
 import { arrangeShown, boxSize, closeNode, copyLayoutState, LayoutState, moveOutside, openNode, resizeTo, StripSide, turnPage } from '../layout/state';
 import { EXTERNAL_ID } from '../graph/external';
 import { isOnOverlay } from './dom';
+import { pickFlowEnd } from './flows';
 import { clearSelectionIfClosedAway } from './sidebar';
 import { redraw, view, vscode } from './view';
 import { applyCamera } from './viewport';
@@ -288,6 +289,13 @@ export function handleClick(event: MouseEvent): void {
     }
 
     const target = event.target as Element;
+
+    // picking a flow's start or end: the clicked box is picked instead of selected
+    if (view.flowPicking !== undefined) {
+        pickFlowEnd(target.closest<HTMLElement>('.box')?.dataset.id);
+        return;
+    }
+
     const strip = target.closest<HTMLElement>('.strip');
     if (strip !== null) {
         view.selectedEdge = undefined;

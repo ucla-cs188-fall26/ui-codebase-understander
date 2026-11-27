@@ -94,6 +94,16 @@ suite('defaultLayout', () => {
         ]));
     });
 
+    test('centers a short column against only the rows a page shows of the tallest', () => {
+        const sizes = new Map([['a', box], ['b', box], ['c', box], ['d', box]]);
+
+        const positions = defaultLayout(['a', 'b', 'c', 'd'], [edge('a', 'b'), edge('a', 'c'), edge('a', 'd')], sizes, 2);
+
+        // column 1 shows 2 rows (50 + GAP + 50), so a is centered against those, not all 3
+        assert.strictEqual(positions.get('a')!.y, GAP / 2 + 25);
+        assert.strictEqual(positions.get('d')!.y, 2 * (50 + GAP));
+    });
+
     test('starts the next column past the widest box', () => {
         const sizes = new Map([['a', { width: 200, height: 50 }], ['z', box], ['b', box]]);
 

@@ -1,5 +1,5 @@
 import { Camera, fitCamera, zoomAt } from '../layout/camera';
-import { boundsOf } from '../layout/geometry';
+import { boundsOf, Rect } from '../layout/geometry';
 import { toSaved } from '../layout/saved';
 import { isOnOverlay } from './dom';
 import { closePageMenu } from './pageMenu';
@@ -44,13 +44,42 @@ export function fitToView(): void {
     if (bounds === undefined) {
         return;
     }
+    glideTo(fitCamera(bounds, visibleArea(), FIT_MARGIN));
+}
 
+/**
+ * Moves and zooms the view to fit some boxes in the part of the panel you can see.
+ * @param ids The boxes; ones not drawn are skipped.
+ */
+export function fitBoxes(ids: string[]): void {
+    const rects: Rect[] = [];
+    for (const id of ids) {
+        const rect = view.lastRects.get(id);
+        if (rect !== undefined) {
+            rects.push(rect);
+        }
+    }
+    const bounds = boundsOf(rects);
+    if (bounds === undefined) {
+        return;
+    }
+    glideTo(fitCamera(bounds, visibleArea(), FIT_MARGIN));
+}
+
+/**
+ * Finds the part of the panel the graph can be seen in: all of it, less the sidebar card when it's showing, and less
+ * an open toolbar popup on the left.
+ * @returns That area, in screen pixels.
+ */
+function visibleArea(): Rect {
     // leave out the space under the sidebar card when it's showing
     const sidebarShowing = document.getElementById('sidebar')!.classList.contains('visible');
-    const width = sidebarShowing ? window.innerWidth - SIDEBAR_SPACE : window.innerWidth;
-    const viewport = { x: 0, y: 0, width: width, height: window.innerHeight };
+    const right = sidebarShowing ? window.innerWidth - SIDEBAR_SPACE : window.innerWidth;
 
-    glideTo(fitCamera(bounds, viewport, FIT_MARGIN));
+    // and the space beside an open popup, like Flows, which hangs over the graph's left side
+    const popup = document.querySelector('.popup.visible');
+    const left = popup === null ? 0 : popup.getBoundingClientRect().right;
+    return { x: left, y: 0, width: right - left, height: window.innerHeight };
 }
 
 /**

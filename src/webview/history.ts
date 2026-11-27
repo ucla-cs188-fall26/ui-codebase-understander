@@ -1,5 +1,5 @@
 import { VisibleEdge, nodeOfEnd } from '../layout/place';
-import { showNode } from '../layout/state';
+import { jumpTo } from './jump';
 import { redraw, view } from './view';
 import { centerOn } from './viewport';
 
@@ -180,7 +180,7 @@ function exists(entry: Entry): boolean {
  */
 function select(entry: Entry): void {
     if (entry.kind === 'box') {
-        showNode(view.state, view.info!, entry.id);
+        jumpTo(entry.id);
         view.selectedId = entry.id;
         view.selectedEdge = undefined;
         redraw();

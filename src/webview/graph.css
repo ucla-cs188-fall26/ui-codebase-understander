@@ -20,6 +20,15 @@ body {
 body.panning {
     cursor: grabbing;
 }
+/* a button clicked with the mouse doesn't keep the focus ring; moving to it with the keyboard still shows it */
+button:focus:not(:focus-visible) {
+    outline: none;
+}
+/* while picking a flow's start or end, every box can be clicked */
+body.picking,
+body.picking * {
+    cursor: crosshair;
+}
 /* while a box is being dragged, keep the move cursor everywhere, even off the box */
 body.dragging,
 body.dragging * {
@@ -113,6 +122,13 @@ body.gliding {
 }
 .arrow.faint:hover {
     opacity: 1;
+}
+/* a shown flow's arrows, in the same color as its boxes' borders */
+.arrow.in-flow path.arrow-line {
+    stroke: var(--vscode-focusBorder);
+}
+.arrow.in-flow path.arrow-head {
+    fill: var(--vscode-focusBorder);
 }
 /* a column: the title on top, and for an open box, room for its children below */
 .box {
@@ -241,6 +257,28 @@ body.gliding {
 }
 .box.directory {
     font-weight: 600;
+}
+/* a shown flow: its boxes get a step badge and a highlighted border, and boxes outside it dim */
+.box.in-flow {
+    border-color: var(--vscode-focusBorder);
+}
+.box.flow-dim {
+    opacity: 0.4;
+}
+.flow-badge {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1.7em;
+    height: 1.7em;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--vscode-focusBorder);
+    color: var(--vscode-button-foreground);
+    font-size: 0.85em;
+    font-weight: 600;
+    line-height: 1;
 }
 .box.selected {
     border-color: var(--cf-highlight, var(--vscode-charts-yellow, #e2c08d));
@@ -382,6 +420,10 @@ body:not(.dragging):not(.panning):not(.resizing) .box:hover:not(.selected):not(.
 .icon-button:hover {
     background: var(--vscode-toolbar-hoverBackground);
 }
+/* a toolbar button whose popup is open */
+.icon-button[aria-pressed="true"] {
+    background: var(--vscode-toolbar-activeBackground);
+}
 /* a button with nothing to do, like back with nowhere to go back to: greyed out, and nothing lights up on hover */
 .icon-button:disabled {
     opacity: 0.35;
@@ -420,13 +462,17 @@ body:not(.dragging):not(.panning):not(.resizing) .box:hover:not(.selected):not(.
     display: flex;
 }
 .popup {
+    /* spacing every popup shares, so their rows and labels line up the same way */
+    --popup-gap: 10px;
+    --popup-label-width: 3em;
+    --popup-label-gap: 12px;
     display: none;
     position: absolute;
     top: calc(100% + 10px);
     left: 0;
     width: max-content;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--popup-gap);
     padding: 12px 16px;
     border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
     border-radius: 8px;
@@ -442,9 +488,9 @@ body:not(.dragging):not(.panning):not(.resizing) .box:hover:not(.selected):not(.
 /* a label, then its control */
 .popup-row {
     display: grid;
-    grid-template-columns: 3em auto;
+    grid-template-columns: var(--popup-label-width) auto;
     align-items: center;
-    column-gap: 12px;
+    column-gap: var(--popup-label-gap);
 }
 .popup-control {
     display: flex;
@@ -507,6 +553,236 @@ body:not(.dragging):not(.panning):not(.resizing) .box:hover:not(.selected):not(.
 }
 #arrow-depth {
     width: 3.5em;
+}
+/* the Flows popup: a header with the mode, the form, then Results and Saved, each below a thin line */
+.popup.flows-popup {
+    width: 340px;
+}
+.flow-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+/* buttons joined into one control, the pressed one filled */
+.segmented {
+    display: inline-flex;
+    border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+    border-radius: 4px;
+    overflow: hidden;
+}
+.segment {
+    padding: 3px 10px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.segment + .segment {
+    border-left: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+.segment:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+}
+.segment[aria-pressed="true"] {
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+}
+.flow-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--popup-gap);
+}
+/* a label, then its control */
+.flow-row {
+    display: grid;
+    grid-template-columns: var(--popup-label-width) 1fr;
+    align-items: center;
+    column-gap: var(--popup-label-gap);
+}
+.flow-label {
+    color: var(--vscode-descriptionForeground);
+}
+/* a picked box, shown like a text field; clicking it picks again */
+.flow-field {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, var(--vscode-panel-border)));
+    border-radius: 4px;
+    background: var(--vscode-input-background);
+}
+.flow-field.picking {
+    border-color: var(--vscode-focusBorder);
+}
+.flow-field-pick {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+    border: none;
+    background: none;
+    color: var(--vscode-input-foreground);
+    font: inherit;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.flow-field-pick.empty {
+    color: var(--vscode-input-placeholderForeground);
+}
+/* the swap button, centered under the fields */
+.flow-swap-row {
+    display: flex;
+    justify-content: center;
+    padding-left: calc(var(--popup-label-width) + var(--popup-label-gap));
+}
+.flow-steps-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+#flow-steps {
+    width: 3.5em;
+    padding: 3px 6px;
+    border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, var(--vscode-panel-border)));
+    border-radius: 4px;
+    background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+    font: inherit;
+}
+/* the popup's main action, in VS Code's button colors */
+.text-button.primary-button {
+    border-color: transparent;
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+}
+.text-button.primary-button:hover {
+    background: var(--vscode-button-hoverBackground);
+}
+.text-button.primary-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+/* Results and Saved: a thin line, a small uppercase title with its actions, then the list */
+.flow-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: var(--popup-gap);
+    border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+.flow-section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.flow-section-title {
+    flex: 1;
+    color: var(--vscode-descriptionForeground);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+/* a small text button that reads like a link */
+.link-button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--vscode-textLink-foreground);
+    font: inherit;
+    cursor: pointer;
+}
+.link-button:hover {
+    color: var(--vscode-textLink-activeForeground);
+    text-decoration: underline;
+}
+.link-button:disabled {
+    color: var(--vscode-disabledForeground);
+    text-decoration: none;
+    cursor: default;
+}
+.flow-hint {
+    color: var(--vscode-descriptionForeground);
+}
+/* a Reaches search's boxes, one row per step: the step's number, then its boxes, wrapping onto more lines */
+.flow-step-row {
+    display: flex;
+    gap: 8px;
+    padding: 2px 6px;
+}
+.flow-step-boxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    min-width: 0;
+}
+.flow-box-link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.flow-box-link:hover {
+    color: var(--vscode-textLink-activeForeground);
+    text-decoration: underline;
+}
+/* no paths found: in the theme's warning color, so it isn't missed */
+.flow-none {
+    color: var(--vscode-editorWarning-foreground);
+}
+/* the found paths and saved flows, one per line, scrolling when there are many */
+.flow-results {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+.flow-result {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.flow-result:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+}
+.flow-result[aria-pressed="true"] {
+    background: var(--vscode-toolbar-activeBackground);
+}
+.flow-result-number {
+    flex-shrink: 0;
+    min-width: 1.2em;
+    color: var(--vscode-descriptionForeground);
+    text-align: right;
+}
+/* a saved flow: its name, which opens it, then a delete button that shows on hover */
+.flow-saved-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.flow-saved-row .flow-result {
+    flex: 1;
+}
+.flow-delete {
+    visibility: hidden;
+}
+.flow-saved-row:hover .flow-delete {
+    visibility: visible;
 }
 /* in dark themes, draw the field's up/down arrows dark too; the browser's own are white by default */
 body.vscode-dark #arrow-depth,

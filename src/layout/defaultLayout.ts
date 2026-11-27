@@ -55,9 +55,11 @@ function groupByColumn(childIds: string[], columns: Map<string, number>): string
  * @param childIds The parent's children, most important first. The most important goes at the top of its column.
  * @param edges The edges between those children, from liftEdges.
  * @param sizes Every child's box size.
+ * @param rowsShown How many boxes down a column a page shows. Columns are centered against the tallest one cut to
+ *   this many, so a short column sits in the middle of what's in view. Leave it out to use whole columns.
  * @returns Every child's top-left corner, measured from the parent's top-left.
  */
-export function defaultLayout(childIds: string[], edges: Edge[], sizes: Map<string, Size>): Map<string, Position> {
+export function defaultLayout(childIds: string[], edges: Edge[], sizes: Map<string, Size>, rowsShown: number = Infinity): Map<string, Position> {
     const groups = groupByColumn(childIds, assignColumns(childIds, edges));
 
     const measured: Size[] = [];
@@ -65,16 +67,17 @@ export function defaultLayout(childIds: string[], edges: Edge[], sizes: Map<stri
         measured.push(measureColumn(ids, sizes));
     }
 
-    // every column is centered against the tallest one
+    // every column is centered against the tallest one, as far down as a page shows it, not against boxes that only
+    // later pages show; a column taller than that starts at the top
     let tallest = 0;
-    for (const size of measured) {
-        tallest = Math.max(tallest, size.height);
+    for (const ids of groups) {
+        tallest = Math.max(tallest, measureColumn(ids.slice(0, rowsShown), sizes).height);
     }
 
     const positions = new Map<string, Position>();
     let x = 0;
     for (let column = 0; column < groups.length; column++) {
-        let y = (tallest - measured[column].height) / 2;
+        let y = Math.max(0, (tallest - measured[column].height) / 2);
         for (const id of groups[column]) {
             positions.set(id, { x: x, y: y });
             y += sizes.get(id)!.height + GAP;

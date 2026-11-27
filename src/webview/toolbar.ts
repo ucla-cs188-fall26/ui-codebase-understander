@@ -2,9 +2,10 @@ import { getLineage } from '../analysis/lookups';
 import { EdgeKind } from '../graph/types';
 import { ArrowMode } from '../layout/saved';
 import { isRuntimeKind, kindWords } from './arrowElements';
-import { makeElement, makeIconButton } from './dom';
+import { makeElement, makeIconButton, makePopupHeading } from './dom';
+import { cancelFlowPick, fillFlowsPopup, prefillFlowStart } from './flows';
 import { goBack, goForward, showHistoryButtons } from './history';
-import { makeArrowsIcon, makeBackIcon, makeFitIcon, makeForwardIcon, makeResetIcon, makeSettingsIcon } from './icons';
+import { makeArrowsIcon, makeBackIcon, makeFitIcon, makeFlowIcon, makeForwardIcon, makeResetIcon, makeSettingsIcon } from './icons';
 import { closePageMenu, closePageMenuOutside } from './pageMenu';
 import { hasKind, redraw, view, vscode } from './view';
 import { fitToView } from './viewport';
@@ -14,16 +15,16 @@ import { fitToView } from './viewport';
 // the arrow settings' strengths, in order, with their button names and what each does, shown on hover
 const ARROW_MODES: { mode: ArrowMode; name: string; title: string }[] = [
     { mode: 'hidden', name: 'Hidden', title: 'Only the selected box\'s arrows' },
-    { mode: 'default', name: 'Default', title: 'Faint, except the selected box\'s arrows' },
-    { mode: 'full', name: 'Full', title: 'Every arrow in full' },
+    { mode: 'default', name: 'Default', title: 'The selected box\'s arrows in full, the rest faint' },
+    { mode: 'full', name: 'Full', title: 'All arrows in full' },
 ];
 
 // the kinds of arrows the arrow settings can switch on and off, with their button names and what each is, on hover
 const ARROW_KIND_OPTIONS: { kind: EdgeKind; name: string; title: string }[] = [
-    { kind: 'import', name: 'Imports', title: 'One box importing another' },
-    { kind: 'event', name: 'Events', title: 'One box emitting an event that another listens for' },
-    { kind: 'message', name: 'Messages', title: 'One box posting a message that another handles' },
-    { kind: 'request', name: 'Requests', title: 'One box making a web request that another handles' },
+    { kind: 'import', name: 'Imports', title: 'Imports between files' },
+    { kind: 'event', name: 'Events', title: 'Events emitted in one file and listened for in another' },
+    { kind: 'message', name: 'Messages', title: 'Messages posted by one file and handled by another' },
+    { kind: 'request', name: 'Requests', title: 'Web requests and the routes that handle them' },
 ];
 
 /**
@@ -145,6 +146,7 @@ function togglePopup(id: string): void {
     closePopups();
     if (!wasOpen) {
         popup.classList.add('visible');
+        popup.parentElement!.querySelector('.icon-button')!.setAttribute('aria-pressed', 'true');
     }
 }
 
@@ -154,6 +156,20 @@ function togglePopup(id: string): void {
 function closePopups(): void {
     for (const popup of document.querySelectorAll('.popup')) {
         popup.classList.remove('visible');
+    }
+    for (const button of document.querySelectorAll('.popup-anchor > .icon-button')) {
+        button.setAttribute('aria-pressed', 'false');
+    }
+    cancelFlowPick();
+}
+
+/**
+ * Opens the Flows popup, or closes it if it's open.
+ */
+function toggleFlowsPopup(): void {
+    togglePopup('flows-popup');
+    if (document.getElementById('flows-popup')!.classList.contains('visible')) {
+        prefillFlowStart();
     }
 }
 
@@ -176,6 +192,16 @@ function toggleSettings(): void {
  * @param event The browser's pointer event.
  */
 function closePopupsOutside(event: PointerEvent): void {
+    // while picking a flow's end, clicks on the graph pick a box, so the popup stays open
+    if (view.flowPicking !== undefined) {
+        return;
+    }
+
+    // a shown flow keeps the Flows popup open, so its results can be gone through while looking at the graph; only
+    // one popup is open at a time, so no other needs closing
+    if (view.shownFlow !== undefined && document.getElementById('flows-popup')!.classList.contains('visible')) {
+        return;
+    }
     if (!event.composedPath().includes(document.getElementById('toolbar')!)) {
         closePopups();
     }
@@ -190,15 +216,6 @@ function closePopupsOnEscape(event: KeyboardEvent): void {
         closePopups();
         closePageMenu();
     }
-}
-
-/**
- * Makes a heading at the top of a toolbar popup.
- * @param text The heading.
- * @returns The element.
- */
-export function makePopupHeading(text: string): HTMLElement {
-    return makeElement('div', 'popup-heading', text);
 }
 
 /**
@@ -289,7 +306,7 @@ export function drawToolbar(): HTMLElement {
     showArrowKinds();
 
     // how deep arrows go below their common folder: 1 up to the deepest level, which is set once a graph arrives
-    const depthTitle = 'How many levels deep arrows reach into boxes before merging';
+    const depthTitle = 'How many folder levels deep arrows go before merging';
     const depth = makePopupRow('Depth', depthTitle);
     arrows.appendChild(depth.row);
     const depthInput = document.createElement('input');
@@ -312,6 +329,16 @@ export function drawToolbar(): HTMLElement {
     depthMax.className = 'arrow-depth-max';
     depth.control.appendChild(depthMax);
     showArrowDepth();
+
+    // the flow tool: paths between two boxes, or what one box reaches
+    const flowsAnchor = makeElement('span', 'popup-anchor');
+    toolbar.appendChild(flowsAnchor);
+    flowsAnchor.appendChild(makeIconButton(makeFlowIcon(), 'Flows', toggleFlowsPopup));
+    const flows = document.createElement('div');
+    flows.id = 'flows-popup';
+    flows.className = 'popup';
+    flowsAnchor.appendChild(flows);
+    fillFlowsPopup(flows);
 
     // the settings button, last, with its popup hanging below it
     toolbar.appendChild(makeDivider());

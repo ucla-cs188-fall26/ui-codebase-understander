@@ -1,22 +1,23 @@
 import { isInside } from '../analysis/edges';
 import { getLineage } from '../analysis/lookups';
-import { ROOT_ID } from '../graph/types';
+import { Edge, ROOT_ID } from '../graph/types';
 import { Arrow, arrowBounds, placeArrows } from '../layout/arrows';
 import { fitCamera } from '../layout/camera';
 import { boundsOf, Position, Rect, subtractRect } from '../layout/geometry';
 import { arrowTouches, arrowZIndex, boxesUnderArrow, boxZIndexes, nodeOfEnd, placeBoxes, placeStrips, Strip, visibleEdges } from '../layout/place';
 import { fromSaved } from '../layout/saved';
-import { buildGraphInfo, createLayoutState, holdPages, layOutChildren, listPages, resetLayout } from '../layout/state';
+import { buildGraphInfo, createLayoutState, holdPages, layOutChildren, listPages, resetLayout, showNodes } from '../layout/state';
 import { ExtensionToWebview, FlowGraphMessage, FlowScenario, modelKey, ModelOption } from '../messages';
 import { FADE_BANDS, FADE_STEP, isSelectedEdge, makeArrow, resetArrowIds } from './arrowElements';
-import { makeElement, makeIconButton, placeAt } from './dom';
+import { makeElement, makeIconButton, makePopupHeading, placeAt } from './dom';
+import { setSavedFlows } from './flows';
 import { handleHistoryButtons, handleHistoryKeys, noteSelection } from './history';
 import { makeFitIcon, makeGripIcon, makeResizeIcon } from './icons';
 import { draggedId, handleClick, handlePointerDown, handlePointerMove, handlePointerUp, isMovingBox } from './input';
 import { makePageCounter } from './pageMenu';
 import { clearSelectionIfClosedAway, drawSidebar } from './sidebar';
 import { applyStyle } from './style';
-import { drawToolbar, makePopupHeading, showArrowDepth, showArrowKinds, showArrowMode } from './toolbar';
+import { drawToolbar, showArrowDepth, showArrowKinds, showArrowMode } from './toolbar';
 import { setRedraw, shownKinds, view, vscode } from './view';
 import { applyCamera, FIT_MARGIN, fitToView, handleWheel, scheduleSave } from './viewport';
 // margin between the panel's top-left corner and the layout
@@ -144,6 +145,24 @@ function drawGraph(): void {
     if (view.selectedId !== undefined) {
         kept.push(view.selectedId);
     }
+
+    // a shown flow: its edges, and every node holding one of its steps, which stays undimmed. Its steps keep their
+    // own arrows too, so each arrow ends at its step's box
+    const flowEdges = new Set<Edge>();
+    const flowHolders = new Set<string>();
+    if (view.shownFlow !== undefined) {
+        for (const edge of view.shownFlow.edges) {
+            flowEdges.add(edge);
+        }
+        for (const id of view.shownFlow.badges.keys()) {
+            if (view.info.nodesById.has(id)) {
+                kept.push(id);
+                for (const ancestorId of getLineage(id, view.info.nodesById)) {
+                    flowHolders.add(ancestorId);
+                }
+            }
+        }
+    }
     // the selected arrow stays as it was clicked, without splitting out any other arrow
     const edges = visibleEdges(view.state, view.info, rects, strips, view.arrowDepth, kept, view.selectedEdge, shownKinds());
     view.lastEdges = edges;
@@ -164,12 +183,17 @@ function drawGraph(): void {
 
         // placeArrows keeps the edges' order, so arrows[i] belongs to edges[i]
 
-        // the selected box's arrows, and a selected arrow, always draw in full; the rest go by the toolbar setting
-        const lit = isSelectedEdge(edges[i]) || (view.selectedId !== undefined && arrowTouches(edges[i], view.selectedId, view.info));
+        // with a flow shown, its arrows and a selected arrow draw in full and the rest faint; otherwise the selected
+        // box's arrows and a selected arrow draw in full, and the rest go by the toolbar setting
+        const inFlow = edges[i].edges.some(function isFlowEdge(edge: Edge): boolean {
+            return flowEdges.has(edge);
+        });
+        const touchesSelected = view.shownFlow === undefined && view.selectedId !== undefined && arrowTouches(edges[i], view.selectedId, view.info);
+        const lit = inFlow || isSelectedEdge(edges[i]) || touchesSelected;
         if (!lit && view.arrowMode === 'hidden') {
             continue;
         }
-        const faint = !lit && view.arrowMode === 'default';
+        const faint = !lit && (view.arrowMode === 'default' || view.shownFlow !== undefined);
 
         // arrows on the dragged box paint above the boxes it covers, so they aren't cut there
         const onDragged = dragged !== undefined
@@ -190,7 +214,11 @@ function drawGraph(): void {
             }
         }
         const uncovered = onDragged ? dragged : undefined;
-        world.appendChild(makeArrow(arrows[i], edges[i], arrowZIndex(edges[i], view.state, view.info, boxZ), under, faint, uncovered));
+        const arrowElement = makeArrow(arrows[i], edges[i], arrowZIndex(edges[i], view.state, view.info, boxZ), under, faint, uncovered);
+        if (inFlow) {
+            arrowElement.classList.add('in-flow');
+        }
+        world.appendChild(arrowElement);
     }
 
     for (const [id, rect] of rects) {
@@ -217,6 +245,18 @@ function drawGraph(): void {
         if (node.childCount > 0 && id !== ROOT_ID) {
             const chevron = makeElement('span', 'chevron', isOpen ? '▾' : '▸');
             titleBar.prepend(chevron);
+        }
+
+        // a shown flow's boxes get their step number before the name; boxes outside it dim, except those holding a
+        // step
+        if (view.shownFlow !== undefined) {
+            const step = view.shownFlow.badges.get(id);
+            if (step !== undefined) {
+                box.classList.add('in-flow');
+                titleBar.insertBefore(makeElement('span', 'flow-badge', String(step)), titleBar.querySelector('.label'));
+            } else if (!flowHolders.has(id)) {
+                box.classList.add('flow-dim');
+            }
         }
 
         // which page an open directory is on, just after its name; nothing when everything fits on one
@@ -560,6 +600,7 @@ function handleMessage(event: MessageEvent<ExtensionToWebview>): void {
             modelStatus.textContent = 'Saved: ' + event.data.selectedModel.name + ' (refresh to check availability)';
         }
         view.info = buildGraphInfo(event.data.graph);
+        setSavedFlows(event.data.flows);
 
         // pick up where the last session left off, if anything was saved
         if (event.data.layout !== undefined) {
@@ -582,6 +623,9 @@ function handleMessage(event: MessageEvent<ExtensionToWebview>): void {
         for (const id of view.state.expanded) {
             layOutChildren(view.state, view.info, id);
         }
+
+        // folders opened by last session's jumps or flow belong to a selection that isn't saved, so they close
+        showNodes(view.state, view.info, []);
 
         // held sizes aren't saved, so recompute them: a page too big for its box's size gets room instead of being
         // squished

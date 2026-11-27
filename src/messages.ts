@@ -1,4 +1,4 @@
-import { Graph, LineRange, NodeKind } from './graph/types';
+import { Edge, Graph, LineRange, NodeKind } from './graph/types';
 import { SavedLayout } from './layout/saved';
 
 // sent by the webview once its script has loaded and can receive messages
@@ -38,6 +38,24 @@ export interface GraphMessage {
     graph: Graph;
     layout: SavedLayout | undefined; // undefined until something has been saved for this workspace
     selectedModel: ModelOption | undefined;
+    flows: SavedFlow[]; // the flows saved for this workspace; empty until one is
+}
+
+// an edge as a saved flow keeps it: just enough to find it in the graph again
+export type SavedEdge = Pick<Edge, 'from' | 'to' | 'kind'>;
+
+// a flow the user saved: its name, each node's badge number, and the edges it follows, matched to the graph again
+// when it's opened
+export interface SavedFlow {
+    name: string;
+    badges: [string, number][];
+    edges: SavedEdge[];
+}
+
+// sent by the webview when its saved flows change, to be stored for this workspace
+export interface SaveFlowsMessage {
+    type: 'saveFlows';
+    flows: SavedFlow[];
 }
 
 // sent by the extension when the user runs Reset Layout, to put the whole graph back to the default
@@ -130,5 +148,5 @@ export interface StyleMessage {
     colors: StyleColors;
 }
 
-export type WebviewToExtension = ReadyMessage | OpenMessage | OpenPlacesMessage | OpenFlowMessage | SaveLayoutMessage | RequestResetMessage | DiscoverModelsMessage | SelectModelMessage | GenerateFlowsMessage;
+export type WebviewToExtension = ReadyMessage | OpenMessage | OpenPlacesMessage | OpenFlowMessage | SaveLayoutMessage | SaveFlowsMessage | RequestResetMessage | DiscoverModelsMessage | SelectModelMessage | GenerateFlowsMessage;
 export type ExtensionToWebview = GraphMessage | FlowGraphMessage | ResetLayoutMessage | ModelsMessage | FlowResultsMessage | StyleMessage;

@@ -22,7 +22,7 @@ export function makePageCounter(id: string, pages: PageListing[]): HTMLElement {
     const counter = makeElement('button', 'page-counter');
     counter.dataset.id = id;
     counter.textContent = current + '/' + pages.length;
-    counter.title = 'Page ' + current + ' of ' + pages.length + '. Click to pick another';
+    counter.title = 'Page ' + current + ' of ' + pages.length + ' (click to switch)';
     counter.addEventListener('click', openPageMenu);
     return counter;
 }

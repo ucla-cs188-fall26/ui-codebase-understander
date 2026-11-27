@@ -1,13 +1,15 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'crypto';
 import { loadGraph } from './loadGraph';
-import { ExtensionToWebview, FlowScenario, ModelOption, modelKey, Place, StyleColors, WebviewToExtension } from '../messages';
+import { ExtensionToWebview, FlowScenario, ModelOption, modelKey, Place, SavedFlow, StyleColors, WebviewToExtension } from '../messages';
 import { SavedLayout } from '../layout/saved';
 import { Graph } from '../graph/types';
 import { CODE_EXTENSIONS } from '../graph/imports';
 
 // where this workspace's layout is kept in VS Code's per-workspace storage
 const LAYOUT_KEY = 'codeflow.layout';
+// where this workspace's saved flows are kept, beside its layout
+const FLOWS_KEY = 'codeflow.flows';
 const MODEL_KEY = 'codeflow.languageModel';
 const BLOCKED_MODELS_KEY = 'codeflow.blockedLanguageModels';
 
@@ -23,7 +25,7 @@ export async function resetLayout(): Promise<void> {
     }
 
     const answer = await vscode.window.showWarningMessage(
-        'Reset the whole layout? Every box closes and goes back to where it started.',
+        'Reset the whole layout? All boxes close and return to their default positions.',
         { modal: true },
         'Reset',
     );
@@ -66,7 +68,8 @@ export async function openGraphPanel(context: vscode.ExtensionContext): Promise<
                 const graph = await graphPromise;
                 const layout = context.workspaceState.get<SavedLayout>(LAYOUT_KEY);
                 const selectedModel = context.workspaceState.get<ModelOption>(MODEL_KEY);
-                const reply: ExtensionToWebview = { type: 'graph', graph: graph, layout: layout, selectedModel: selectedModel };
+                const flows = context.workspaceState.get<SavedFlow[]>(FLOWS_KEY, []);
+                const reply: ExtensionToWebview = { type: 'graph', graph: graph, layout: layout, selectedModel: selectedModel, flows: flows };
                 panel.webview.postMessage(reply);
             } catch (error) {
                 vscode.window.showErrorMessage('Could not build the graph: ' + String(error));
@@ -75,6 +78,10 @@ export async function openGraphPanel(context: vscode.ExtensionContext): Promise<
 
         if (message.type === 'saveLayout') {
             await context.workspaceState.update(LAYOUT_KEY, message.layout);
+        }
+
+        if (message.type === 'saveFlows') {
+            await context.workspaceState.update(FLOWS_KEY, message.flows);
         }
 
         if (message.type === 'discoverModels') {

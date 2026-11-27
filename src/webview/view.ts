@@ -1,7 +1,7 @@
 import { Camera } from '../layout/camera';
 import { Rect } from '../layout/geometry';
 import { VisibleEdge } from '../layout/place';
-import { EdgeKind } from '../graph/types';
+import { Edge, EdgeKind } from '../graph/types';
 import { ArrowMode, ARROW_KINDS } from '../layout/saved';
 import { createLayoutState, GraphInfo, LayoutState } from '../layout/state';
 import { FlowGraphMessage, WebviewToExtension } from '../messages';
@@ -11,6 +11,12 @@ import { FlowGraphMessage, WebviewToExtension } from '../messages';
 // VS Code provides this once per webview; calling it a second time throws
 declare function acquireVsCodeApi(): { postMessage(message: WebviewToExtension): void };
 export const vscode = acquireVsCodeApi();
+
+// a flow highlighted on the graph: each node's badge number, and the edges it follows
+export interface ShownFlow {
+    badges: Map<string, number>;
+    edges: Edge[];
+}
 
 // everything about what's on screen that more than one file reads or changes
 interface View {
@@ -38,6 +44,14 @@ interface View {
 
     // how the world is shown; kept between redraws so new data doesn't reset the view
     camera: Camera;
+
+    // the Flows popup: its mode, the picked start and end, and which end the next box click picks, if any
+    flowMode: 'between' | 'reach';
+    flowStart: string | undefined;
+    flowEnd: string | undefined;
+    flowPicking: 'start' | 'end' | undefined;
+    // the flow highlighted on the graph, if any
+    shownFlow: ShownFlow | undefined;
 }
 
 export const view: View = {
@@ -52,6 +66,11 @@ export const view: View = {
     arrowDepth: 1,
     hiddenKinds: new Set(),
     camera: { x: 0, y: 0, scale: 1 },
+    flowMode: 'between',
+    flowStart: undefined,
+    flowEnd: undefined,
+    flowPicking: undefined,
+    shownFlow: undefined,
 };
 
 // draws the graph again from the view; main.ts sets it to its drawGraph, so the files it imports can redraw without

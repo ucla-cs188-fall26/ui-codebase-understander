@@ -21,6 +21,15 @@ export function makeElement<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, c
 }
 
 /**
+ * Makes a heading at the top of a toolbar popup.
+ * @param text The heading.
+ * @returns The element.
+ */
+export function makePopupHeading(text: string): HTMLElement {
+    return makeElement('div', 'popup-heading', text);
+}
+
+/**
  * Makes a button that's just an icon, with what it does shown on hover.
  * @param icon The icon, from icons.ts.
  * @param title What the button does.
