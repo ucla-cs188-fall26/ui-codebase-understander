@@ -70,19 +70,20 @@ export function makeCloseIcon(): SVGSVGElement {
 }
 
 /**
- * Draws a page with its top-right corner folded, the usual sign for a file: its outline, then the fold.
+ * Draws a page with its top-right corner folded, the usual sign for a file: its outline with rounded corners, like
+ * the folder's, then the fold.
  * @returns The icon.
  */
 export function makeFileIcon(): SVGSVGElement {
-    return makeIcon('M 4.5 3 H 9 L 11.5 5.5 V 13 H 4.5 Z M 9 3 V 5.5 H 11.5');
+    return makeIcon('M 5.5 3 H 9 L 11.5 5.5 V 12 A 1 1 0 0 1 10.5 13 H 5.5 A 1 1 0 0 1 4.5 12 V 4 A 1 1 0 0 1 5.5 3 Z M 9 3 V 5.5 H 11.5');
 }
 
 /**
- * Draws a folder: its body, with the tab on its top-left.
+ * Draws a folder: its body with rounded corners, and the tab on its top-left, sloping down into the body.
  * @returns The icon.
  */
 export function makeFolderIcon(): SVGSVGElement {
-    return makeIcon('M 3 4 H 6.5 L 8 5.5 H 13 V 12 H 3 Z');
+    return makeIcon('M 4 3.5 H 6.25 L 7.5 5 H 12 A 1 1 0 0 1 13 6 V 11.5 A 1 1 0 0 1 12 12.5 H 4 A 1 1 0 0 1 3 11.5 V 4.5 A 1 1 0 0 1 4 3.5 Z');
 }
 
 /**

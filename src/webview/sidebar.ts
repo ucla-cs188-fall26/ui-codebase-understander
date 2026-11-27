@@ -113,11 +113,6 @@ export function drawSidebar(): void {
     // where it is: its path in the folder, or for what's outside, the URL it stands for
     const pathRow = addDetail(sidebar, isOutside ? 'Where' : 'Path', node.path);
     pathRow.querySelector('.sidebar-value')!.replaceChildren(pathWithBreaks(node.path));
-
-    // a second open button, right beside the path
-    if (!isOutside) {
-        pathRow.appendChild(makeOpenButton(node.path, node.kind));
-    }
     addDetail(sidebar, 'Kind', node.kind);
     if (node.childCount > 0) {
         addDetail(sidebar, 'Children', String(node.childCount));
