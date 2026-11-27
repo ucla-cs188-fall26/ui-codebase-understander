@@ -6,9 +6,8 @@ import { Edge, LineRange } from './types';
 const EMIT_METHODS = ['emit'];
 const LISTEN_METHODS = ['on', 'once', 'addListener', 'prependListener', 'prependOnceListener'];
 
-// events Node itself sends, from streams, processes, servers and sockets. A file listening for one is almost always
-// listening to Node, not to another file, so these never make edges. Names starting with SIG, the process signals, are
-// left out too
+// events Node itself sends (from streams, processes, servers, sockets). Listening for one almost always means
+// listening to Node, not another file, so these never make edges. Process signals (SIG...) are skipped too
 const NODE_EVENTS = [
     'error', 'close', 'end', 'data', 'finish', 'drain', 'readable', 'exit', 'message', 'connection', 'listening',
     'request', 'response', 'timeout',
@@ -38,14 +37,16 @@ export interface FoundSignals {
 
 /**
  * Finds every event and message a JS or TS file sends or receives by name.
- * - Events: emitter.emit('saved') sends, and emitter.on('saved', ...) receives.
- * - Messages: posting an object, like postMessage({ command: 'alert', text: text }), sends each of its fields that
- *   holds a name. A file that listens for messages receives the names it checks for, like msg.command === 'alert' or
- *   case 'alert': in a switch on msg.command, but only for the field it decides by: the one it checks against the
- *   most names. Codebases call that field different things (type, command, action), so it's found, not assumed.
- * A name counts if it's written as a string, or as an UPPER_CASE constant like EVENT_SAVED, which other files can use
- * too. Anything else, like a name in a variable, can't be read without running the code, so it's skipped. Calls in
- * comments and strings aren't calls, so they're skipped too.
+ *
+ * - events: emitter.emit('saved') sends, emitter.on('saved', ...) receives
+ * - messages: postMessage({ command: 'alert', text: text }) sends each field that holds a name. A message listener
+ *   receives the names its deciding field is checked against (msg.command === 'alert', or case 'alert': in a switch
+ *   on msg.command)
+ * - the deciding field is the one checked against the most names, since codebases call it different things (type,
+ *   command, action)
+ * - a name counts if it's a string or an UPPER_CASE constant like EVENT_SAVED; a name in a variable can't be read
+ *   without running the code, so it's skipped
+ * - calls inside comments and strings are skipped
  * @param source The full text of the file.
  * @param path The file's path, so .tsx and .jsx files are read with their tags.
  * @returns What it sends and what it receives, each in the order they're written.
@@ -66,13 +67,13 @@ export function scanSignals(source: string, path: string): FoundSignals {
 export function signalCollector(file: ts.SourceFile): Collector<FoundSignals> {
     const found: FoundSignals = { sends: [], receives: [] };
 
-    // checks of a field against a name, like msg.command === 'alert', which only count once it's known the file
-    // listens for messages, and only for the field it decides by
+    // checks like msg.command === 'alert'; they only count if the file listens for messages, and only for its deciding
+    // field
     const checks: FoundSignal[] = [];
     let listensForMessages = false;
 
-    // messages built before they're posted, like const reply = { type: 'graph' }, by variable name, one map per
-    // function so a name used in two functions isn't mixed up
+    // messages built before posting, like const reply = { type: 'graph' }, by variable name; one map per function so
+    // same-named variables don't mix
     const scopes: Map<string, FieldName[]>[] = [new Map()];
 
     function add(list: FoundSignal[], kind: SignalKind, name: Name, node: ts.Node, field?: string): void {
@@ -175,7 +176,7 @@ export function signalCollector(file: ts.SourceFile): Collector<FoundSignals> {
         }
     }
 
-    // the fields that hold a name in what a post sends: a message written in place, or one built in a variable before
+    // the name-holding fields of a posted message, written in place or built earlier in a variable
     function postedFields(posted: ts.Expression): FieldName[] {
         if (ts.isIdentifier(posted)) {
             for (let i = scopes.length - 1; i >= 0; i--) {
@@ -189,7 +190,7 @@ export function signalCollector(file: ts.SourceFile): Collector<FoundSignals> {
         return namedFields(posted);
     }
 
-    // once every node is seen: a file that listens for messages receives the names its deciding field is checked for
+    // after the walk: a message listener receives the names its deciding field is checked against
     function finish(): FoundSignals {
         if (listensForMessages) {
             const fields = decidingFields(checks);
@@ -315,9 +316,9 @@ function fieldRead(expression: ts.Expression): string | undefined {
 }
 
 /**
- * Finds the fields a file decides what to do with a message by: the ones it checks against the most different names.
- * A handler checks its deciding field, like command, against every name it handles, and other fields, like a file's
- * kind, against a few at most.
+ * Finds the field a file uses to decide how to handle a message: the one checked against the most different names. A
+ * handler checks its deciding field (like command) against every name it handles, and other fields (like a file's
+ * kind) against only a few.
  * @param checks Every check in the file of a field against a name.
  * @returns The fields checked against the most different names; more than one if they tie.
  */
@@ -360,13 +361,14 @@ function isNodeEvent(name: Name): boolean {
 }
 
 /**
- * Turns what each file sends and receives into edges: one from a file that sends an event or message to each other
- * file that receives the same one, since that's where the code goes next when it's sent. The same means the same kind,
- * field and name, written the same way: the constant SAVED and the string 'SAVED' are kept apart, since nothing says
- * the constant holds that string.
+ * Turns sends and receives into edges: one from each file that sends an event or message to each other file that
+ * receives it, since that's where the code goes next.
+ *
+ * A match needs the same kind, field and name, written the same way: the constant SAVED and the string 'SAVED' don't
+ * match, since nothing says the constant holds that string.
  * @param signalsByFile Every code file, mapped to what it sends and receives, from scanFile.
- * @returns One edge per sending file, receiving file, kind and name, carrying the lines of the first send of it in the
- *   sending file. A file receiving its own event or message gets no edge.
+ * @returns One edge per (sender, receiver, kind, name), carrying the lines of the first send in the sending file. No
+ *   edge from a file to itself.
  */
 export function buildSignalEdges(signalsByFile: Map<string, FoundSignals>): Edge[] {
     const sortedFiles = Array.from(signalsByFile.keys()).toSorted();

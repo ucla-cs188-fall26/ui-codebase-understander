@@ -14,10 +14,11 @@ export function isGitignoreFile(path: string): boolean {
 }
 
 /**
- * Makes a check for whether a file is ignored, by every .gitignore in the folder, the way git reads them: each one
- * applies to the files under its own folder, and a deeper one can ignore more, or un-ignore with a ! rule, what the
- * ones above it ignore. Folders that aren't one git repo, like a folder holding several projects, work too, since
- * each project's .gitignore applies to its own files.
+ * Makes a check for whether a file is ignored by the folder's .gitignore files, the way git reads them.
+ *
+ * - each .gitignore applies to the files under its own folder
+ * - a deeper one can ignore more, or un-ignore (with !) what the ones above it ignore
+ * - works for folders that aren't one git repo too, like a folder of several projects
  * @param textsByPath The text of every .gitignore, by repo-relative path.
  * @returns A function telling whether a repo-relative path is ignored.
  */

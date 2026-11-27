@@ -6,9 +6,9 @@ import { Collector, lineOf } from './syntax';
 import { LineRange } from './types';
 import { hasScheme } from './urls';
 
-// the client side of web requests: the calls a file makes to a URL, like fetch(Config.API_URL + '/users/' + id) or
-// api.post('/users', data), with each URL rebuilt as far as the code says, so it can be matched to the route that
-// handles it. Strings and names other files define, like a config object of paths, are looked up across files
+// the client side of web requests: calls a file makes to a URL, like fetch(Config.API_URL + '/users/' + id) or
+// api.post('/users', data). Each URL is rebuilt as far as the code allows, so it can be matched to its route, looking
+// up strings and names across files (like a config object of paths)
 
 // the request methods a client like axios has a function for
 const REQUEST_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
@@ -45,10 +45,10 @@ export interface ResolvedRequest {
  * Makes a collector for the requests a file makes and the strings it defines, to find them while its syntax tree is
  * walked:
  * - fetch(url, options), with the method from options.method, or get when there are no options
- * - client.get(url), client.post(url, data) and the like, as axios and clients like it are called; a call with a
- *   function written among its arguments is a server route instead, so it's skipped
- * - strings and objects of strings set to a name, like const BASE = '/api' or const config = { routes: { ... } }, and
- *   ones exported as the whole module
+ * - client.get(url), client.post(url, data) and the like (axios-style); a call with a function among its arguments
+ *   is a server route, so it's skipped
+ * - strings and string objects bound to a name, like const BASE = '/api' or const config = { routes: { ... } }, or
+ *   exported as the whole module
  * @param file The file's syntax tree.
  * @returns The collector.
  */
@@ -217,10 +217,11 @@ function isUnknown(part: UrlPart): boolean {
 }
 
 /**
- * Rebuilds the URL of every request in the repo, looking up the names and property paths in it: in the same file
- * first, then by following the name to the file it's imported from, and last, as a property path any one file
- * defines. What only looks like a request is left out: a URL that doesn't look like one (see looksLikeUrl), and a
- * route on a server, like router.get('/users', listUsers), which is written the same way as a client's request.
+ * Rebuilds the URL of every request in the repo, looking up names and property paths: in the same file, then through
+ * imports, then as a property path that only one file defines.
+ *
+ * Skips things that only look like requests: URLs that don't look like URLs (see looksLikeUrl), and server routes like
+ * router.get('/users', listUsers), which are written the same way.
  * @param requestsByFile Every code file's requests and strings, from scanFile.
  * @param modulesByFile Every code file's names and exports, from scanFile, for following names across files.
  * @param files Every file in the repo, for working out which file an import means.
@@ -232,7 +233,7 @@ export function buildRequests(requestsByFile: Map<string, FoundRequests>, module
     aliases: AliasConfig[] = [], routes: RouteHandler[] = []): ResolvedRequest[] {
     const follower = makeFollower(modulesByFile, files, aliases);
 
-    // the pieces of a URL as text, with * for each piece that can't be worked out, never more than a few lookups deep
+    // a URL's pieces as text, with * for each unknown piece; lookups stop after a few levels
     function resolve(file: string, parts: UrlPart[], depth: number): string {
         let url = '';
         for (const part of parts) {
@@ -311,10 +312,12 @@ export function buildRequests(requestsByFile: Map<string, FoundRequests>, module
 }
 
 /**
- * Checks whether a rebuilt URL looks like a request's URL. It needs a slash in what's known of it. Beyond fetch, which
- * is always a request, it also has to start like a URL: with a slash, like /api/users, with a scheme, like
- * https://example.com/users, or with a piece that couldn't be worked out, like a base URL from a setting. That keeps
- * out lookups with slashes in their keys, like files.get('src/app.ts').
+ * Checks whether a rebuilt URL looks like a request's URL.
+ *
+ * - it needs a slash in its known text
+ * - unless it's passed to fetch, it must also start like a URL: a slash (/api/users), a scheme (https://...), or an
+ *   unknown piece (like a base URL from a setting)
+ * - that keeps out lookups with slashes in their keys, like files.get('src/app.ts')
  * @param url The URL, with * for unknown pieces.
  * @param isFetch Whether it's passed to fetch.
  * @returns True if it looks like a URL.

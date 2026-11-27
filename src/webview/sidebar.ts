@@ -13,8 +13,7 @@ import { centerOn } from './viewport';
 
 // the sidebar: the selected box's or arrow's details, and the lists of what it connects to
 
-// how the sidebar talks about each kind of link: a box's two lists of what it links to, what each list means, and
-// what the files at an arrow's two ends are doing
+// sidebar wording per edge kind: titles and hints for a box's two lists, and hints for an arrow's two ends
 interface KindSidebar {
     outgoing: string;
     outgoingHint: string;
@@ -94,8 +93,8 @@ export function drawSidebar(): void {
     // what you can do with this node, before the details you read
     const actions = makeElement('div', 'sidebar-actions');
 
-    // short labels so both buttons fit on one line; the tooltip says it in full. What's outside the folder can't be
-    // opened in the editor or shown in the Explorer
+    // short labels so both buttons fit on one line (tooltips have the full text). External nodes get no open button,
+    // since they aren't in the folder
     const isOutside = node.kind === 'external';
     if (!isOutside) {
         const open = makeOpenButton(node.path, node.kind, node.kind === 'file' ? 'Open' : 'Show');
@@ -115,7 +114,7 @@ export function drawSidebar(): void {
     const pathRow = addDetail(sidebar, isOutside ? 'Where' : 'Path', node.path);
     pathRow.querySelector('.sidebar-value')!.replaceChildren(pathWithBreaks(node.path));
 
-    // the same small arrow as the import lists, as a second way to open it right where you're reading
+    // a second open button, right beside the path
     if (!isOutside) {
         pathRow.appendChild(makeOpenButton(node.path, node.kind));
     }
@@ -133,8 +132,8 @@ export function drawSidebar(): void {
         }
     }
 
-    // a pair of lists for each kind that shows as arrows, for every box, with "None" where a box has none, so the lists
-    // stay in the same places from box to box. Kinds the repo lacks, or the user turned off, aren't listed
+    // two lists per shown edge kind, with "None" when empty so lists stay in the same place from box to box. Kinds the
+    // repo lacks or the user turned off are skipped
     for (const kind of shownKinds()) {
         addKindLists(sidebar, view.selectedId!, kind);
     }
@@ -160,9 +159,8 @@ function addKindLists(sidebar: HTMLElement, boxId: string, kind: EdgeKind): void
 
     const linked = connections(boxId, edges, info.nodesById);
 
-    // a row's button shows the proof of what the row says: the lines its links are written on, in whichever file they
-    // are. Under the first list, like "Imports", that's in this box; under the second, like "Imported by", in the row's
-    // file or folder
+    // a row's button shows its proof: the lines its links are written on. For the outgoing list (e.g. Imports) those
+    // are in this box; for the incoming list (e.g. Imported by), in the row's file or folder
     const outgoingPlaces = new Map<string, Place[]>();
     const incomingPlaces = new Map<string, Place[]>();
     for (const edge of edges) {
@@ -194,8 +192,8 @@ function addKindLists(sidebar: HTMLElement, boxId: string, kind: EdgeKind): void
 }
 
 /**
- * Shows the selected arrow in the sidebar: its two ends, its kind and how many links it stands for, then the files at
- * each end, grouped by the folders inside each end's box and opening like the box sidebar's lists.
+ * Shows the selected arrow in the sidebar: its ends, kind and link count, then the files at each end, grouped by folder
+ * like a box's lists.
  * @param sidebar The sidebar element.
  * @param selected The arrow's edge.
  */
@@ -209,7 +207,7 @@ function drawEdgeSidebar(sidebar: HTMLElement, selected: Edge): void {
         openLinkRowsFor = arrowKey;
     }
 
-    // the arrow as last drawn carries every link it stands for, grouped the same way
+    // find the drawn arrow to get every graph edge it carries
     let represented: Edge[] = [];
     for (const arrow of view.lastEdges) {
         if (arrow.from === selected.from && arrow.to === selected.to && arrow.kind === selected.kind) {
@@ -225,8 +223,8 @@ function drawEdgeSidebar(sidebar: HTMLElement, selected: Edge): void {
         toCounts.set(edge.to, (toCounts.get(edge.to) ?? 0) + 1);
     }
 
-    // the code that makes the arrow is the lines its links are written on, so every row's button shows the lines
-    // behind that part of it: under From, the lines in that file or folder; under To, the lines that reach it
+    // each row's button shows the lines behind its part of the arrow: under From, the lines written in that file or
+    // folder; under To, the lines that reach it
     const fromBox = nodeOfEnd(selected.from);
     const toBox = nodeOfEnd(selected.to);
     const fromPlaces = new Map<string, Place[]>();
@@ -246,8 +244,7 @@ function drawEdgeSidebar(sidebar: HTMLElement, selected: Edge): void {
     title.appendChild(makeEndLabel(selected.to, endName(selected.to)));
     addSidebarHeader(sidebar, title);
 
-    // the same label and value rows as a box's sidebar; the ends' values are filled in after, since a hidden end is
-    // styled
+    // same label/value rows as a box's sidebar; the ends' values are added after, since a hidden end needs styling
     addDetail(sidebar, 'From', '').querySelector('.sidebar-value')!.appendChild(makeEndLabel(selected.from, endPath(selected.from)));
     addDetail(sidebar, 'To', '').querySelector('.sidebar-value')!.appendChild(makeEndLabel(selected.to, endPath(selected.to)));
     addDetail(sidebar, 'Kind', selected.kind);
@@ -288,8 +285,7 @@ function importPlacesInto(boxId: string): Place[] {
 }
 
 /**
- * Adds a place to the node it's about and every node above it, up to and including a box, so a row for any of them
- * can show it.
+ * Adds a place to its node and every ancestor up to and including a box, so any of their rows can show it.
  * @param byRow Each row's places, by the row's id.
  * @param id The node the place is about, like the file a link is written in or reaches.
  * @param top The box to stop at.
@@ -355,8 +351,7 @@ function hiddenPrefix(end: string): string {
 }
 
 /**
- * Makes an arrow's end as the sidebar shows it: the name or path, after a dim, italic "hidden in" when the end is a
- * strip, so it's clear the arrow goes to boxes hidden there.
+ * Makes an arrow end's label: its name or path, with a dim italic "hidden in" before it when the end is a strip.
  * @param end A box's or strip's id.
  * @param text Its name or path, from endName or endPath.
  * @returns The element.
@@ -392,8 +387,8 @@ function addDetail(sidebar: HTMLElement, label: string, value: string): HTMLElem
 }
 
 /**
- * Clears the selection if something above the selected node has just closed, so the sidebar doesn't keep describing
- * a node you can no longer see. A node merely behind "+N more" stays selected, since its directories are open.
+ * Clears the selection if an ancestor of the selected node just closed, so the sidebar doesn't describe a node you
+ * can't see. A node behind a "+N" strip stays selected, since its ancestors are open.
  */
 export function clearSelectionIfClosedAway(): void {
     if (view.info === undefined || view.selectedId === undefined) {
@@ -440,8 +435,7 @@ function pathWithBreaks(path: string): DocumentFragment {
 }
 
 /**
- * Writes where a node is, in full: its path in the folder, or for what's outside it, what it stands for, since the
- * External box's ids aren't paths.
+ * Writes a node's full location: its path, or for External nodes (whose ids aren't paths) what they stand for.
  * @param id The node.
  * @returns Like src/app.ts; for an endpoint in External, its method and URL, like POST /api/v1/auth/login; or External
  *   for the box itself.
@@ -501,8 +495,8 @@ function makeOpenButton(path: string, kind: NodeKind, label = ''): HTMLButtonEle
 }
 
 /**
- * Makes a button that goes to where the selected box writes a link. With one place, it opens the file there; with
- * several, it opens the first, and VS Code's peek view lists them all, with each one's code.
+ * Makes a button that jumps to the lines where a link is written. One place opens there; several open the first, with
+ * VS Code's peek view listing them all.
  * @param places Where the link is written.
  * @param kind The kind of link, for its hover text, like "See 3 import lines".
  * @returns The button.
@@ -541,8 +535,8 @@ const openLinkRows = new Set<string>();
 let openLinkRowsFor: string | undefined = undefined;
 
 /**
- * Adds a titled list of what the selected box connects to, grouped the way its arrows are, most links first; a
- * folder row opens to what's inside it, and clicking a row jumps to it.
+ * Adds a titled list of the selected box's connections, grouped like its arrows, most links first. Folder rows expand;
+ * clicking a row jumps to it.
  * @param sidebar The sidebar element.
  * @param title The section title.
  * @param groups The rows, from groupLinks or groupInside.
@@ -567,8 +561,7 @@ function addConnectionList(sidebar: HTMLElement, title: string, groups: LinkGrou
         return;
     }
 
-    // top rows by their path (from the box they're inside, if any), so it's clear where they are; rows inside them by
-    // name, indented under them
+    // top rows show their path (from the box they're in, if any); nested rows show just their name, indented
     function topRowText(id: string): string {
         if (relativeTo === undefined) {
             return fullPath(id);

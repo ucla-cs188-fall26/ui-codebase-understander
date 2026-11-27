@@ -118,9 +118,8 @@ export function showArrowDepth(): void {
 }
 
 /**
- * Takes the depth typed or stepped to in the toolbar's field, once it's committed: rounded, at least 1 (also for
- * anything that isn't a number), and at most the deepest level. Shows the corrected value, then redraws, which also
- * saves it.
+ * Applies the depth committed in the toolbar's field: rounded, at least 1 (also for non-numbers), and at most the
+ * deepest level. Shows the corrected value, then redraws, which also saves it.
  * @param event The browser's change event, on the field.
  */
 function handleArrowDepthChange(event: Event): void {
@@ -219,16 +218,15 @@ function makePopupRow(label: string, title: string): { row: HTMLElement; control
 }
 
 /**
- * Fills in the toolbar in the top-left corner, all icons: back and forward, reset and fit, then the arrow settings,
- * then a settings button at the end whose popup holds setup that's rarely changed, like the language model. Runs once,
- * since its buttons never change.
+ * Fills in the top-left toolbar (all icons): back and forward, reset and fit, the arrow settings, then a settings
+ * button whose popup holds rarely changed setup like the language model. Runs once, since its buttons never change.
  * @returns The settings popup, empty, for that setup to go in.
  */
 export function drawToolbar(): HTMLElement {
     const toolbar = document.getElementById('toolbar')!;
 
-    // back and forward through what's been selected, first, like a browser's; in the toolbar so they work even with
-    // nothing selected. Whether each has somewhere to go is shown on every redraw
+    // back and forward through the selection history, first like a browser's; in the toolbar so they work with
+    // nothing selected. Whether each is enabled updates on every redraw
     const back = makeIconButton(makeBackIcon(), 'Back (Alt+Left)', goBack);
     back.id = 'history-back';
     toolbar.appendChild(back);
@@ -290,8 +288,7 @@ export function drawToolbar(): HTMLElement {
     }
     showArrowKinds();
 
-    // how deep arrows go below the folder each lives in; typed or stepped, from 1 up to the deepest level, which is set
-    // once a graph arrives
+    // how deep arrows go below their common folder: 1 up to the deepest level, which is set once a graph arrives
     const depthTitle = 'How many levels deep arrows reach into boxes before merging';
     const depth = makePopupRow('Depth', depthTitle);
     arrows.appendChild(depth.row);

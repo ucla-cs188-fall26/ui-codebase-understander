@@ -87,9 +87,9 @@ export function makeGripIcon(): SVGSVGElement {
 }
 
 /**
- * Draws a small solid triangle tucked into the bottom-right corner, the sign for "drag this corner to resize". Its
- * outer corner is an arc around the same center as the box's rounded corner (radius 7 inside the border, centered
- * at 9, 9), so it keeps an even gap from the box's edge all the way around.
+ * Draws a small solid triangle in the bottom-right corner, the sign for "drag to resize". Its outer edge is an arc
+ * around the box's corner center (radius 7 inside the border, centered at 9, 9), so it keeps an even gap from the
+ * box's edge.
  * @returns The icon.
  */
 export function makeResizeIcon(): SVGSVGElement {

@@ -84,9 +84,8 @@ function measureRow(row: string[], rects: Map<string, Rect>): MeasuredRow {
 }
 
 /**
- * Fits one row into a width by shrinking the empty space in it, all in the same proportion, so gaps that started even
- * stay even. Boxes that overlap sideways (at different heights) keep their exact offsets, so nothing can slide onto
- * anything.
+ * Fits one row into a width by shrinking all its gaps in the same proportion, so even gaps stay even. Boxes that
+ * overlap sideways (at different heights) keep their exact offsets, so nothing slides onto anything.
  * @param row The row's ids.
  * @param rects The boxes, relative to the inside of their directory.
  * @param width The room, from the directory's left edge to its right wall.

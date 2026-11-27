@@ -69,8 +69,8 @@ export function handlePointerDown(event: PointerEvent): void {
             return;
         }
 
-        // where it's drawn among its siblings, which isn't its home when a sibling has grown or the directory is
-        // squished; the drop works from this, so the box lands where it was let go
+        // where it's drawn among its siblings, which differs from its home if a sibling grew or the directory is
+        // squished; the drop starts from this so the box lands where it was let go
         const parentId = view.info!.nodesById.get(view.selectedId)!.parent!;
         const drawn = arrangeShown(view.state, view.info!, parentId).rects.get(view.selectedId)!;
         drag = { id: view.selectedId, startDrawn: { x: drawn.x, y: drawn.y }, startMouse: pressStart, startState: copyLayoutState(view.state) };
@@ -105,8 +105,8 @@ export function handlePointerMove(event: PointerEvent): void {
             return;
         }
 
-        // now it's a pan: keep receiving moves even if the mouse leaves the panel mid-drag. Starting this only now
-        // matters, since capturing sends the coming click to the body instead of the box under the mouse
+        // now it's a pan: capture so moves keep coming if the mouse leaves the panel. Only now, since capturing sends
+        // the next click to the body instead of the box under the mouse
         isPanning = true;
         capturePointer(event, 'panning');
     }
@@ -147,8 +147,8 @@ export function handlePointerUp(): void {
         isDragging = false;
         document.body.classList.remove('dragging');
 
-        // the drop, from where things were before the drag, so it's the same as dropping there in one go: what it
-        // landed on is pushed out of the way, and a redraw in the normal paint order also saves
+        // drop from the pre-drag state, the same as dropping there in one go: what it landed on is pushed away, and a
+        // redraw in normal paint order also saves
         if (wasDragging && view.info !== undefined) {
             const target = { x: dropped.startDrawn.x + dragOffset.x, y: dropped.startDrawn.y + dragOffset.y };
             view.state = copyLayoutState(dropped.startState);
@@ -204,8 +204,8 @@ function endResize(): void {
     document.body.classList.remove('resizing');
 }
 
-// the box being moved, where it was drawn among its siblings, where the mouse was when the press started, and the
-// state from then, which every step of the drag starts over from; undefined when no box is pressed
+// the box being moved, where it was drawn among its siblings, and the mouse and state at the press (each drag step
+// restarts from that state); undefined when no box is pressed
 let drag: { id: string; startDrawn: Position; startMouse: Position; startState: LayoutState } | undefined = undefined;
 
 // how far the dragged box has been moved so far, in world pixels
@@ -236,8 +236,8 @@ function moveDraggedBox(event: PointerEvent): void {
         capturePointer(event, 'dragging');
     }
 
-    // screen pixels to world pixels, so the box stays under the mouse at any zoom; measured from the start of the
-    // drag, so small steps can't add up to drift
+    // screen to world pixels, so the box stays under the mouse at any zoom; measured from the drag's start so small
+    // steps can't add up to drift
     let offsetX = dx / view.camera.scale;
     let offsetY = dy / view.camera.scale;
 
@@ -248,8 +248,8 @@ function moveDraggedBox(event: PointerEvent): void {
         offsetY = Math.max(offsetY, -drag.startDrawn.y);
     }
 
-    // the home moves and the directory grows to hold it, starting over from before the drag each time, so a long
-    // drag can't build up drift; nothing is pushed until the drop
+    // move the home and grow the directory to hold it, restarting from the pre-drag state each time so a long drag
+    // can't drift; nothing is pushed until the drop
     dragOffset = { x: offsetX, y: offsetY };
     const target = { x: drag.startDrawn.x + offsetX, y: drag.startDrawn.y + offsetY };
     view.state = copyLayoutState(drag.startState);

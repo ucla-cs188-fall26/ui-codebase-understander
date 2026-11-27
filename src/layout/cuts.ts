@@ -29,9 +29,9 @@ export function cellOf(position: Position, anchor: Position, size: Size): PageCe
 }
 
 /**
- * Checks that a page's children start no further from where it's drawn than a page holds at full spacing: the room, or
- * the default page if the room is smaller. So shrinking squishes a page before moving children off it, and never packs
- * more on at tighter gaps.
+ * Checks that a page's children start no further from its drawn origin than a page holds at full spacing (the room, or
+ * the default page if the room is smaller). So shrinking squishes a page before moving children off it, and never
+ * packs more onto it at tighter gaps.
  * @param ids The page's children.
  * @param startOf Where a child starts in that direction.
  * @param origin Where the page is drawn from in that direction.
@@ -90,9 +90,9 @@ export interface Cut {
 }
 
 /**
- * Cuts children into runs along one direction, each as long as fits: forward from the anchor, then back from it for
- * children that start before it. A run always holds at least the children at its first start, even if they don't fit,
- * so no run is empty.
+ * Cuts children into runs along one direction, each as long as fits: forward from the anchor, then backward for
+ * children before it. A run always holds at least the children at its first start, even if they don't fit, so none is
+ * empty.
  * @param ids The children to cut.
  * @param startOf Where a child starts in that direction.
  * @param anchor Where the first run forward starts.

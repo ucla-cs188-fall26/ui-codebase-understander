@@ -23,9 +23,8 @@ interface SplitPath {
 const MIN_TEXT_SEGMENTS = 2;
 
 /**
- * Matches every request to the routes that handle it, as edges from the file making the request to the file handling
- * it. A request that more than one route could handle goes to the ones that match most of its text, like
- * /event/future rather than /event/:uuid.
+ * Matches every request to the routes that handle it, as edges from requesting file to handling file. If several
+ * routes could handle it, the ones matching the most text win, like /event/future over /event/:uuid.
  * @param requests Every request in the repo, from buildRequests.
  * @param handlers Every route in the repo, from buildRouteHandlers.
  * @returns The edges, one per requesting file, handling file and route, carrying the lines of the first such request;
@@ -88,9 +87,11 @@ function methodsAgree(requestMethod: string | undefined, routeMethod: string): b
     return requestMethod === 'head' && routeMethod === 'get';
 }
 
-// what each lined-up pair of segments adds to a match's score, so the most likely route wins: the same text, then text
-// followed by something unknown, like future* for future, then something unknown for a parameter like :id; an unknown
-// piece against text, like an id against /past, adds nothing
+// score per lined-up pair of segments, so the likeliest route wins, highest first:
+// - the same text
+// - text followed by something unknown, like future* for future
+// - something unknown for a parameter like :id
+// - an unknown piece against text, like an id against /past, adds nothing
 const SAME_TEXT = 3;
 const SAME_PREFIX = 2;
 const UNKNOWN_FOR_PARAMETER = 1;

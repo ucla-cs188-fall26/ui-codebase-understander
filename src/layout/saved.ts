@@ -96,9 +96,10 @@ export function fromSaved(saved: SavedLayout, info: GraphInfo): { state: LayoutS
     restore(saved.owed, state.owed);
     state.outside = saved.outside;
 
-    // pages saved before resizing could change them have no anchor or natural size: they were cut from the layout's
-    // top-left, at the size they are; ones saved before pages were drawn from their boxes are drawn from their grid
-    // corner, until they're next turned to
+    // older saves:
+    // - pages saved before resizing could change them have no anchor or natural size; they were cut from the layout's
+    //   top-left at their current size
+    // - pages saved before pages were drawn from their boxes are drawn from their grid corner until next turned to
     for (const [id, page] of saved.pages ?? []) {
         if (exists(id)) {
             const anchor = page.anchor ?? { x: 0, y: 0 };

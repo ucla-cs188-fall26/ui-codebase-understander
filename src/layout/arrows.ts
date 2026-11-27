@@ -4,8 +4,8 @@ import { boundsOf, Position, Rect } from './geometry';
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 
 /**
- * Picks how thick an arrow draws: thicker the more of the graph's edges it stands for, growing slower as the count
- * rises, up to a limit, so one busy arrow can't drown out the rest.
+ * Picks an arrow's line width: thicker for more edges, growing slower as the count rises, and capped so one busy arrow
+ * can't drown out the rest.
  * @param count How many edges it stands for.
  * @returns Its line width, in pixels: 1.5 for one edge, at most 5.
  */
@@ -41,8 +41,8 @@ export function chooseSides(from: Rect, to: Rect): { fromSide: Side; toSide: Sid
     const gapAcross = Math.max(to.x - (from.x + from.width), from.x - (to.x + to.width));
     const gapDown = Math.max(to.y - (from.y + from.height), from.y - (to.y + to.height));
 
-    // apart more sideways than up and down: use left and right sides. Overlapping both ways (one inside the other)
-    // falls back to the centers. Ties go sideways, the way the layout flows
+    // further apart sideways than up and down: use left and right sides. If they overlap both ways (one inside the
+    // other), use the centers. Ties go sideways, matching the layout's flow
     const sideways = gapAcross < 0 && gapDown < 0 ? Math.abs(dx) >= Math.abs(dy) : gapAcross >= gapDown;
     if (sideways) {
         if (dx >= 0) {
@@ -122,8 +122,8 @@ function usableStretch(rect: Rect, side: Side): { start: number; end: number } {
 }
 
 /**
- * Finds where along a side an arrow's end would like to be: where the two boxes overlap along it, so the arrow runs
- * straight across, or else the point nearest the other box.
+ * Finds where along a side an arrow end wants to be: the middle of where the two boxes overlap (so the arrow is
+ * straight), or else the point nearest the other box.
  * @param rect The end's box.
  * @param side The side it's on.
  * @param other The arrow's other box.
@@ -135,8 +135,7 @@ function preferredSpot(rect: Rect, side: Side, other: Rect): number {
     // the other box's usable stretch in the same direction; its side facing this one runs the same way
     const otherStretch = usableStretch(other, side);
 
-    // overlapping: the middle of where both stretches overlap, which the other end works out the same way, so the
-    // arrow is straight
+    // overlapping: the middle of the shared stretch; the other end gets the same spot, so the arrow is straight
     const low = Math.max(stretch.start, otherStretch.start);
     const high = Math.min(stretch.end, otherStretch.end);
     if (low <= high) {
@@ -204,8 +203,8 @@ function neighborsOf(side: Side): { atStart: Side; atEnd: Side } {
 }
 
 /**
- * Gives each end on a side its spot: where it'd like to be, nudged apart just enough that no two are closer than they
- * need, keeping their order. When they can't all fit, they spread evenly, which gives each as much room as there is.
+ * Gives each end on a side its spot: where it wants to be, nudged apart just enough not to crowd, keeping their order.
+ * If they can't all fit, they're spread evenly.
  * @param ends The ends, sorted along the side.
  * @param rect The box.
  * @param side The side.
@@ -225,7 +224,7 @@ function spotsAlongSide(ends: WaitingEnd[], rect: Rect, side: Side): number[] {
         return spots;
     }
 
-    // forward: each at least its spacing past the one before; then back, so the last fits, pulling earlier ones along
+    // forward pass: each at least its spacing past the previous; backward pass: pull earlier ones back so the last fits
     const spots: number[] = [];
     for (let i = 0; i < ends.length; i++) {
         let spot = Math.max(ends[i].preferred, stretch.start);
@@ -245,9 +244,9 @@ function spotsAlongSide(ends: WaitingEnd[], rect: Rect, side: Side): number[] {
 }
 
 /**
- * Turns all the arrow starts on one side into a single end they share, so arrows leaving a box together come out of
- * one point and split on their way; heads stay apart, so each arrow's head can still be told apart. The shared end
- * would like to be in the middle of where they'd each like to be, and takes as much room as the widest of them.
+ * Merges all arrow starts on one side into one shared end, so arrows leaving together come out of one point and split
+ * on their way (heads stay separate). The shared end wants the middle of their preferred spots and takes as much room
+ * as the widest.
  * @param group One side's ends.
  * @returns The side's ends, with its starts as one.
  */
@@ -309,10 +308,13 @@ function pointAt(rect: Rect, side: Side, spot: number): Position {
 }
 
 /**
- * Works out where every arrow starts and ends. Each end goes where it points: straight across where its two boxes
- * overlap, or else the point nearest the other box. Ends sharing a side are nudged apart just enough not to overlap,
- * keeping their order. A side too crowded for that spills its outermost ends onto the sides next to it, the ones
- * whose other boxes lie furthest that way first; a side still too crowded spreads its ends evenly.
+ * Works out where every arrow starts and ends.
+ *
+ * - each end goes straight across where its boxes overlap, or else to the point nearest the other box
+ * - ends sharing a side are nudged apart just enough not to overlap, keeping their order
+ * - a crowded side spills its outermost ends onto neighboring sides, starting with those whose other boxes lie
+ *   furthest that way
+ * - a side still too crowded spreads its ends evenly
  * @param edges The edges to draw; one with a count draws thicker, so its ends need more room.
  * @param rects Every box at either end of an edge, by id.
  * @returns One arrow per edge, in the same order.
@@ -377,8 +379,8 @@ export function placeArrows(edges: (Edge & { count?: number })[], rects: Map<str
         group.ends = shareStarts(group);
     }
 
-    // crowded sides spill onto the sides next to them. Every side decides from the ends it started with, and the moves
-    // happen after, so an end moves at most once
+    // crowded sides spill onto neighboring sides. Each side decides from its original ends and the moves happen after,
+    // so an end moves at most once
     const moves: { end: WaitingEnd; boxId: string; side: Side }[] = [];
     for (const group of groups.values()) {
         let ends = sortAlongSide(group.ends, group.side);
@@ -387,7 +389,8 @@ export function placeArrows(edges: (Edge & { count?: number })[], rects: Map<str
         const middle = (stretch.start + stretch.end) / 2;
 
         while (ends.length > 1 && roomNeeded(ends) > stretch.end - stretch.start) {
-            // the outermost end whose other box lies furthest past the middle goes to the side on its way
+            // of the two outermost ends, move the one whose other box lies further past the middle, to the
+            // neighboring side in that direction
             const first = ends[0];
             const last = ends[ends.length - 1];
             const firstReach = middle - coordinateAlong(centerOf(first.other), group.side);
@@ -462,10 +465,10 @@ function directionOf(side: Side): Position {
 }
 
 /**
- * Finds how long an arrow's head is, and as wide at its base: bigger for thicker arrows, so the line never shows past
+ * Finds an arrowhead's length, which is also its base width: bigger for thicker arrows so the line never shows past
  * the head's sides.
  * @param width The arrow's line width, from arrowWidth.
- * @returns The head's length, in pixels: 9 for a normal 1.5px arrow, the size heads have always been.
+ * @returns The head's length, in pixels: 9 for a normal 1.5px arrow.
  */
 function headLength(width: number): number {
     return 6 + 2 * width;
@@ -473,8 +476,7 @@ function headLength(width: number): number {
 
 /**
  * Works out an arrow's head: a triangle with its tip on the arrow's end, pointing into the box. The curve always
- * arrives head-on, so the head lines up with the side it ends at. Thicker arrows get bigger heads, so the line never
- * shows past the head's sides.
+ * arrives head-on, so the head lines up with the side. Thicker arrows get bigger heads (headLength).
  * @param arrow The arrow, from placeArrows.
  * @param width The arrow's line width, from arrowWidth.
  * @returns How long the head is along the arrow, and the triangle as SVG path data.
@@ -495,10 +497,9 @@ export function arrowHead(arrow: Arrow, width: number): { length: number; path: 
 }
 
 /**
- * Works out the two points an arrow's curve bends through, straight out from each end's side. Each end pulls out by
- * half of how far the arrow goes in that end's direction, at least MIN_PULL: an end facing its other box eases
- * across, and one leaving from a side next to the facing one (spilled there) bends out a little, then turns, instead
- * of looping far out.
+ * Works out the two points an arrow's curve bends through, straight out from each end's side. Each pulls out by half
+ * the distance the arrow travels in that direction, at least MIN_PULL. So an end facing its other box eases across,
+ * and a spilled end bends out a little and turns instead of looping far out.
  * @param arrow The arrow, from placeArrows.
  * @returns The pull point out of the start's side, then the one out of the end's side.
  */
@@ -519,8 +520,8 @@ export function arrowPulls(arrow: Arrow): { first: Position; second: Position } 
 }
 
 /**
- * Finds the area an arrow can draw in: a curve never leaves the shape its ends and pull points make, so their bounds
- * hold it, plus a margin for the click target (12 wide) and the widest head (16).
+ * Finds an arrow's drawing bounds: the bounds of its ends and pull points (a curve never leaves them), plus a margin
+ * for the click target (12 wide) and the widest head (16).
  * @param arrow The arrow, from placeArrows.
  * @returns The area, in page coordinates.
  */

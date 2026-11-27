@@ -2,9 +2,8 @@ import { ResolvedRequest } from './requests';
 import { Edge, Node } from './types';
 import { splitHost, withoutQuery } from './urls';
 
-// the External box: what the code reaches outside the open folder, like a web API that no file here handles. It's a
-// box of its own beside the repo's, with the URLs reached nested inside it by their paths, the way the server would
-// organize its routes, so a link that leaves the folder still shows where it goes
+// The External box holds URLs the code requests that no route in this folder handles, like a third-party API. It
+// sits beside the repo's box, with URLs nested by path, so a request that leaves the folder still shows where it goes.
 
 // the External box's id; repo paths never start with two slashes, so it can't be taken for a file
 export const EXTERNAL_ID = '//external';
@@ -18,8 +17,8 @@ export function isExternal(id: string): boolean {
     return id === EXTERNAL_ID || id.startsWith(EXTERNAL_ID + '/');
 }
 
-// a folder in the tree of URLs while it's built: a host or a piece of a path, what's under it, and the requests that
-// end there, by method
+// One level of the URL tree while it's being built: a host or a path segment, its children, and the requests that
+// end here, keyed by method.
 interface Folder {
     id: string;
     name: string;
@@ -28,15 +27,17 @@ interface Folder {
 }
 
 /**
- * Makes the External box and what's in it, for requests that nothing in the folder handles. URLs are nested by their
- * paths, under a box for their host when they name one, like api.github.com, and each method a URL is requested with
- * is a box at the end, like GET inside api/v1/event, since a path can lead further too, like api/v1/event/future. A
- * folder with only one folder in it is shown as one box, like api/v1, the way the Explorer compacts folders. URLs are
- * kept without their query and fragment, so a request with different parameters goes to the same box.
- * @param unhandled The requests no route in the folder handles, from buildRequestEdges.
- * @returns The new nodes, External first, and an edge from each requesting file to the box of its URL and method;
- *   nothing at all when every request is handled. External has no parent: it's a box of its own beside the repo's,
- *   since what's in it is outside the folder.
+ * Builds the External box from requests that no route in the folder handles.
+ *
+ * - URLs are nested by path segment, under a host box if they have a host (e.g. api.github.com).
+ * - Each method is a leaf box under its path (e.g. GET inside api/v1/event). The method gets its own box because
+ *   a path can also have children (api/v1/event/future).
+ * - A chain of single-child folders is merged into one box (e.g. api/v1), like the Explorer does.
+ * - Query strings and fragments are dropped, so requests that differ only in parameters share a box.
+ *
+ * @param unhandled Requests no route handles, from buildRequestEdges.
+ * @returns External (first, with no parent) and its contents, plus one edge from each requesting file to its
+ *   method box. Empty when every request is handled.
  */
 export function buildExternalNodes(unhandled: ResolvedRequest[]): { nodes: Node[]; edges: Edge[] } {
     const top: Folder = { id: EXTERNAL_ID, name: 'External', folders: new Map(), endpoints: new Map() };
@@ -54,8 +55,8 @@ export function buildExternalNodes(unhandled: ResolvedRequest[]): { nodes: Node[
             folder = folderIn(folder, host.host);
             path = host.path;
         }
-        // an unknown piece stuck to the end of the last piece, like future* from '/future' + query, is nearly always a
-        // query string, so it isn't part of the path
+        // Drop an unknown (*) stuck to the end of the last segment, like future* from '/future' + query. It's
+        // almost always a query string.
         path = path.replace(/([^/*])\*+$/, '$1');
         for (const piece of path.split('/')) {
             if (piece !== '') {

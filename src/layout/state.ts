@@ -31,9 +31,10 @@ export interface PageCell {
     row: number;
 }
 
-// which page a directory shows, in its layout's coordinates. Columns and rows count from the anchor, so pages left of
-// or above it have negative ones. Until the user resizes the directory, its pages are a grid of one size and the box
-// fits its page; after, each page is cut to fit the box (fitPageToSize)
+// the page a directory is showing, in its layout's coordinates
+// - column and row count from the anchor, so pages left of or above it are negative
+// - before the user resizes the directory: a grid of equal pages, and the box fits its page
+// - after: each page is cut to fit the box (fitPageToSize)
 export interface Page {
     column: number;
     row: number;
@@ -41,14 +42,15 @@ export interface Page {
     size: Size; // the grid's page size
     natural: Size; // the page at full spacing, as it opened
     drawnFrom: Position; // where the current page is drawn from
-    origins: Record<string, Position>; // where each page is drawn from, by cellKey, so a page turned back to is drawn
-    // from the same spot even if the user moved its boxes
+    origins: Record<string, Position>; // drawnFrom of each page visited, by cellKey, reused when turning back
 }
 
 /**
- * Turns a directory to one of its pages, drawn from where it was last drawn from, so boxes the user moved stay put, or
- * else from the top-left of its boxes. The page being left is remembered the same way. The box fits its page, so a
- * turn can change its size, and its neighbors make room.
+ * Turns a directory to one of its pages.
+ *
+ * - the page is drawn from where it was last drawn from (so moved boxes stay put), or else its boxes' top-left
+ * - the page being left remembers its spot the same way
+ * - the box resizes to fit the new page, and its neighbors make room
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The directory.
@@ -94,8 +96,8 @@ export interface LayoutState {
 export function buildGraphInfo(graph: Graph): GraphInfo {
     const nodesById = indexNodes(graph.nodes);
 
-    // events and messages don't change box sizes, order or the default layout, for now, so a layout arranged before
-    // they were found stays as it was
+    // only imports affect box sizes, order and the default layout (for now), so layouts saved before events and
+    // messages were detected don't change
     const importEdges = graph.edges.filter(isImport);
     const indegrees = computeIndegrees(nodesById, importEdges);
     const childrenById = sortAllChildren(indexChildren(graph.nodes), nodesById, indegrees);
@@ -125,8 +127,8 @@ function isImport(edge: Edge): boolean {
 }
 
 /**
- * Picks which top-level nodes get a box: everything part of the flow, since that's the structure of the code, and
- * only a few of the rest, like config files and docs, which would otherwise crowd it out.
+ * Picks which top-level nodes get a box: all those in the flow, plus only a few others (like configs and docs) so they
+ * don't crowd it out.
  * @param children The top-level nodes, most important first.
  * @param edges Every edge in the graph.
  * @param nodesById Every node in the graph, by id.
@@ -149,8 +151,8 @@ function chooseTopLevel(children: string[], edges: Edge[], nodesById: Map<string
 }
 
 /**
- * Finds the top-level nodes that are part of the flow: at either end of an edge between top-level nodes, counting
- * edges from anything inside them.
+ * Finds the top-level nodes in the flow: those at either end of an edge, after lifting edges from inside them up to
+ * the top level.
  * @param edges Every edge in the graph.
  * @param nodesById Every node in the graph, by id.
  * @returns Their ids.
@@ -168,14 +170,12 @@ function topLevelInFlow(edges: Edge[], nodesById: Map<string, Node>): Set<string
 export const PADDING = 20;
 export const HEADER = 32;
 
-// how thick a "+N" strip is, and the room one takes inside a box: the strip plus the padding between it and the
-// children, so the padding is even all around
+// a "+N" strip's thickness, and the room it takes inside a box (strip + padding, so padding stays even all around)
 export const STRIP_THICKNESS = 16;
 const STRIP_ROOM = STRIP_THICKNESS + PADDING;
 
 /**
- * Finds where an open box's page is drawn from, inside the box: past the padding and the title, and past a strip on the
- * left or top if it has one.
+ * Finds where an open box's page starts inside the box: past the padding, the title, and any left or top strip.
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The open box.
@@ -207,8 +207,8 @@ export function createLayoutState(): LayoutState {
 }
 
 /**
- * Copies the state, so a change can be tried on the copy and thrown away. Positions, sizes and pushes are shared, which
- * is safe because nothing changes one in place; a new one is always set instead.
+ * Copies the state so a change can be tried and thrown away. Shallow: positions, sizes and pushes are shared, which is
+ * safe since they're never changed in place, only replaced.
  * @param state The state to copy.
  * @returns A state with the same entries, in sets and maps of its own.
  */
@@ -229,10 +229,11 @@ export function copyLayoutState(state: LayoutState): LayoutState {
 }
 
 /**
- * Finds where a directory's current page is drawn from in its layout: the top-left of the boxes on it, as it was when
- * the page was turned to or resized. Boxes on other pages can be pushed while a box grows, so a page's grid corner
- * can sit above or left of its first box; drawing from the boxes leaves no empty space before them. It stays put while
- * the page is showing, so moving a box on it never shifts the rest.
+ * Finds where a directory's current page is drawn from in its layout.
+ *
+ * - it's the top-left of the page's boxes when it was turned to or resized, not its grid corner, which pushes can
+ *   leave above or left of the first box (drawing from there would leave empty space)
+ * - it stays put while the page is showing, so moving one box never shifts the rest
  * @param state The view state.
  * @param parentId The directory.
  * @returns The page's drawn top-left, in the layout's coordinates; (0, 0) for a directory without pages.
@@ -354,9 +355,8 @@ export interface PageListing {
 }
 
 /**
- * Lists a directory's pages that have children on them, in reading order: top to bottom, and left to right within a
- * row of pages. Empty pages are left out, the same as turning skips them, except the current page, which is always
- * listed so it has a place.
+ * Lists a directory's non-empty pages in reading order (rows top to bottom, then left to right). The current page is
+ * always listed, even if empty.
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The directory.
@@ -397,9 +397,8 @@ export function listPages(state: LayoutState, info: GraphInfo, id: string): Page
 }
 
 /**
- * Turns a directory to the next page on one side, the way clicking that side's strip does: the nearest page that way
- * with children on it, so a turn never lands on an empty page. Only the page changes: no home moves, and no child
- * changes page.
+ * Turns a directory to the nearest non-empty page on one side, like clicking that side's strip. Only the page changes;
+ * no box moves or changes page.
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The directory.
@@ -411,7 +410,7 @@ export function turnPage(state: LayoutState, info: GraphInfo, id: string, side: 
         return;
     }
 
-    // the hidden child on that side whose page is nearest: fewest pages away that way first, then fewest the other way
+    // nearest page among the children hidden on that side: fewest pages along that direction, then fewest across
     let nearest: PageCell | undefined = undefined;
     let nearestAlong = Infinity;
     let nearestAcross = Infinity;
@@ -457,8 +456,8 @@ function closedSize(state: LayoutState, info: GraphInfo, id: string): Size {
 }
 
 /**
- * Places a node's shown children at their homes, at their current sizes, measured from its current page. Room for
- * boxes that grew was already made when they grew (changeSize), so a home is exactly where a box is drawn.
+ * Places a node's shown children at their homes and current sizes, relative to its current page. No overlap fixing
+ * needed here: changeSize already made room when boxes grew.
  * @param state The view state.
  * @param info The graph lookups.
  * @param parentId The node whose children to arrange.
@@ -489,9 +488,8 @@ export function arrangeChildren(state: LayoutState, info: GraphInfo, parentId: s
 }
 
 /**
- * Places every placed child of a node at its home, on every page, at its current size. Making room for a growing or
- * dropped box works on these, so boxes on other pages move too, and nothing ends up on top of anything when the page
- * turns or pages are cut again.
+ * Like arrangeChildren, but for children on every page, relative to the whole layout. Making room uses these, so boxes
+ * on other pages move too and don't overlap after a turn or re-cut.
  * @param state The view state.
  * @param info The graph lookups.
  * @param parentId The node.
@@ -510,17 +508,18 @@ export function placedChildRects(state: LayoutState, info: GraphInfo, parentId: 
 }
 
 /**
- * Makes a change that may resize boxes, then makes room for it, once: at every level from the box up, siblings past a
- * resized box's old right edge move right by however much wider it got, and those past its old bottom edge move down
- * by however much taller. A box getting smaller moves them back by the same amount, so shrinking reverses growing.
+ * Runs a change that may resize boxes, then makes room for it at every level from the box up:
+ *
+ * - siblings past a box's old right edge move right by how much wider it got
+ * - siblings past its old bottom edge move down by how much taller it got
+ * - shrinking moves them back by the same amount, so it undoes growing
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The box being changed; the boxes around it may change size too, like a directory fitting a child.
  * @param change The change itself, like opening, closing, or resizing the box.
  */
 export function changeSize(state: LayoutState, info: GraphInfo, id: string, change: () => void): void {
-    // the box and everything around it, up to (not including) the top-level box it's in, which has no siblings to move:
-    // the root, or External
+    // the box and its ancestors, minus the top one (the root or External), which has no siblings to move
     const fullLineage = getLineage(id, info.nodesById);
     const top = fullLineage[fullLineage.length - 1];
     const lineage = fullLineage.slice(0, -1);
@@ -542,10 +541,11 @@ export function changeSize(state: LayoutState, info: GraphInfo, id: string, chan
 }
 
 /**
- * Draws a directory the user resized big enough for its current page to fit. Only dragging its corner moves children
- * to other pages (fitPageToSize); anything else that needs more room, like opening a directory inside it, gets the
- * room instead. It's worked out again after every change and never stored as the directory's size, so it goes away
- * once nothing needs it.
+ * Temporarily draws a resized directory bigger if its current page doesn't fit.
+ *
+ * - only dragging its corner moves children to other pages (fitPageToSize); anything else that needs room, like
+ *   opening a child, grows the box instead
+ * - recomputed after every change and never saved as its size, so it goes away once not needed
  * @param state The view state. The directory's held size is set or cleared.
  * @param info The graph lookups.
  * @param id The directory.
@@ -560,8 +560,7 @@ function holdCurrentPage(state: LayoutState, info: GraphInfo, id: string): void 
     const frame = pageFrame(state, info, id);
     const width = squishHorizontally(rects, set.width - frame.width).fits ? set.width : frame.width + tightWidth(rects);
 
-    // the height is measured on the children as they're drawn at that width: squishing across slides them, which
-    // changes which ones share a column
+    // measure height after squishing to that width, since squishing changes which children share a column
     const across = squishHorizontally(rects, width - frame.width);
     const height = squishVertically(across.rects, set.height - frame.height).fits ? set.height : frame.height + tightHeight(across.rects);
     if (width !== set.width || height !== set.height) {
@@ -580,8 +579,8 @@ function resizedSize(state: LayoutState, id: string): Size | undefined {
 }
 
 /**
- * Grows a directory the user resized by as much as a box inside it grew, or shrinks it by as much, the way a directory
- * that fits its children does. The box's siblings moved by that much too, so the page still fits.
+ * Grows or shrinks a resized directory by as much as a child changed, like an unresized directory would. The child's
+ * siblings moved by the same amount, so the page still fits.
  * @param state The view state. The parent's open size may change.
  * @param info The graph lookups.
  * @param id The box that changed size.
@@ -605,9 +604,11 @@ function growResizedParent(state: LayoutState, info: GraphInfo, id: string, old:
 }
 
 /**
- * Moves the siblings in a box's path to make room for its new size, or takes back room it no longer needs. Changing
- * size against its latest pushes takes them back exactly, so closing undoes opening. Any change left over moves what's
- * in the way, below it in its column and beside it in its row, and is recorded so it can be taken back too.
+ * Moves a box's siblings to make room for its new size, or takes back room it no longer needs.
+ *
+ * 1. a change opposite its latest pushes undoes them exactly, so closing undoes opening
+ * 2. any change left over moves what's below it in its column and beside it in its row, and is recorded so it can be
+ *    undone too
  * @param state The view state. Siblings in the path get new homes, and the box's pushes change.
  * @param info The graph lookups.
  * @param id The box that changed size.
@@ -628,8 +629,8 @@ function moveSiblingsForSize(state: LayoutState, info: GraphInfo, id: string, ol
         }
     }
 
-    // first, the latest pushes the other way are taken back. A box whose way back is blocked, like by a box opened
-    // since, stays where it is and owes the move, so closing boxes in any order still puts everything back
+    // first, undo the latest pushes in the other direction. A box blocked from moving back (e.g. by a box opened
+    // since) stays put and owes the move, so closing in any order still restores everything
     const pushes = copyPushes(state.pushes.get(id));
     const undone = new Map(siblings);
     const takenAcross = takeBackPushes(pushes.right, now.width - old.width, undone, 'right');
@@ -642,14 +643,14 @@ function moveSiblingsForSize(state: LayoutState, info: GraphInfo, id: string, ol
         }
     }
 
-    // what's left of the change makes room the usual way, from the size the taking back got to
+    // then whatever change is left makes room the usual way
     const from = { width: old.width + takenAcross, height: old.height + takenDown };
     const dx = now.width - from.width;
     const dy = now.height - from.height;
     const after = new Map(undone);
     if (dx !== 0 || dy !== 0) {
-        // the area the box covers at its bigger size, so growing and shrinking pick the same boxes; its edges are the
-        // smaller ones, since that's where the room opens or closes
+        // the bigger size's area, so growing and shrinking pick the same boxes, but the smaller size's edges, since
+        // that's where room opens or closes
         const width = Math.max(from.width, now.width);
         const height = Math.max(from.height, now.height);
         const column = { start: home.x, end: home.x + width, edge: home.y + Math.min(from.height, now.height) };
@@ -678,8 +679,8 @@ function moveSiblingsForSize(state: LayoutState, info: GraphInfo, id: string, ol
         }
     }
 
-    // then boxes owing a move from before make it, now that something may have moved out of their way; the box itself
-    // may owe one too, from while it was bigger
+    // last, boxes that owe a move make it if their way is now clear (the box itself may owe one from when it was
+    // bigger)
     const everyBefore = new Map(siblings);
     everyBefore.set(id, { x: home.x, y: home.y, width: old.width, height: old.height });
     after.set(id, { x: home.x, y: home.y, width: now.width, height: now.height });
@@ -696,8 +697,8 @@ function moveSiblingsForSize(state: LayoutState, info: GraphInfo, id: string, ol
 }
 
 /**
- * Makes sure a directory's current page is drawn from no further right or down than its boxes. A box on another page
- * changing size can pull boxes on this one past it, which would draw them outside the directory.
+ * Moves a directory's page origin left or up if needed so none of its boxes are drawn outside it, e.g. after a box on
+ * another page pulled them past it.
  * @param state The view state. The page's drawn top-left may move left or up.
  * @param info The graph lookups.
  * @param parentId The directory.
@@ -726,8 +727,8 @@ export interface Arrangement {
 }
 
 /**
- * Works out what a box shows: the children on its page as arranged, squished into the box if the user made it smaller
- * than they need, with children on other pages waiting behind strips.
+ * Works out what a box shows: its current page's children (squished if the user made the box too small) and the
+ * children hidden behind each strip.
  * @param state The view state.
  * @param info The graph lookups.
  * @param parentId The box.
@@ -791,7 +792,7 @@ export function roomForStrips(hidden: HiddenSides): StripRoom {
  * @returns How much wider and taller the box is than its page.
  */
 function pageFrame(state: LayoutState, info: GraphInfo, id: string): Size {
-    // the same as childOrigin's offset plus the far sides, worked out from one look at the strips instead of two
+    // childOrigin's offset plus the far sides, with one stripRoom call instead of two
     const room = stripRoom(state, info, id);
     return {
         width: PADDING + room.left + room.right + PADDING,
@@ -800,8 +801,8 @@ function pageFrame(state: LayoutState, info: GraphInfo, id: string): Size {
 }
 
 /**
- * Works out how big an open box must be to hold its page: the page's size, so turning pages never resizes the box,
- * or more if a child on it sticks out past the page's edge.
+ * Finds the size an open box needs: its page size (so turning pages doesn't resize it), or more if a child sticks out
+ * past the page.
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The open box.
@@ -842,16 +843,16 @@ export function boxSize(state: LayoutState, info: GraphInfo, id: string): Size {
 }
 
 /**
- * Gives a node's children their homes from the default layout, the first time it opens: every child, shown or not, so
- * each has its own home on some page. At the top level, the ones in the flow are laid out first and the rest (configs,
- * docs) below them, so the flow fills the first page. The node then gets its pages, and each child the page it's on.
+ * Gives a node's children homes from the default layout the first time it opens, then sets up its pages.
+ *
+ * - every child gets a home, shown or not, each on some page
+ * - at the top level, the flow is laid out first and the rest (configs, docs) below, so the flow fills the first page
  * @param state The view state. Gets the new homes, and pages.
  * @param info The graph lookups.
  * @param parentId The node being opened.
  */
 export function layOutChildren(state: LayoutState, info: GraphInfo, parentId: string): void {
-    // placed before: keep what's there, so reopening never rearranges anything; only children without a home are laid
-    // out, like new files
+    // only lay out children with no home yet (like new files), so reopening never rearranges anything
     const placed: string[] = [];
     const unplaced: string[] = [];
     for (const id of info.childrenById.get(parentId) ?? []) {
@@ -912,8 +913,7 @@ function placeUnplaced(state: LayoutState, info: GraphInfo, parentId: string, pl
     }
     const positions = defaultLayout(unplaced, edges, sizes);
 
-    // when some are already placed, the new ones go below all of them (as big as they are now), so nothing placed has
-    // to move
+    // new ones go below every placed box (at its current size), so nothing placed has to move
     let left = 0;
     let top = 0;
     if (placed.length > 0) {
@@ -932,8 +932,8 @@ function placeUnplaced(state: LayoutState, info: GraphInfo, parentId: string, pl
 }
 
 /**
- * Finds how tall a page has to be to hold CHILD_LIMIT boxes down each column, and no more: boxes in a column share
- * their left edge in the default layout.
+ * Finds the page height that fits CHILD_LIMIT boxes down each column and no more. A column is boxes sharing a left
+ * edge, as the default layout places them.
  * @param state The view state.
  * @param info The graph lookups.
  * @param ids The boxes to measure, with homes.
@@ -962,10 +962,11 @@ function columnLimitHeight(state: LayoutState, info: GraphInfo, ids: string[]): 
 }
 
 /**
- * Gives a directory its pages the first time it opens, and its children the page each is on. The first page is sized
- * to hold its CHILD_LIMIT most important children from the top-left; for the root, everything in the flow plus up to
- * CHILD_LIMIT of the rest, but no more than CHILD_LIMIT boxes down any column. A directory that already has pages keeps
- * them, and only children new to it get a page, so nothing moves to another page on its own.
+ * Gives a directory its pages the first time it opens, and puts each child on a page.
+ *
+ * - the first page fits its CHILD_LIMIT most important children
+ * - for the root: everything in the flow plus up to CHILD_LIMIT others, but at most CHILD_LIMIT boxes down any column
+ * - a directory that already has pages keeps them; only new children get a page, so nothing changes page on its own
  * @param state The view state. Gets the pages.
  * @param info The graph lookups.
  * @param parentId The directory.
@@ -976,8 +977,8 @@ function givePages(state: LayoutState, info: GraphInfo, parentId: string, newIds
     let needPages = newIds;
     const isNewPage = page === undefined;
     if (page === undefined) {
-        // top-level boxes could once go above or left of everything; a page can't, so they all move over by the same
-        // amount to start at the corner, keeping their places relative to each other
+        // older layouts could put top-level boxes above or left of the corner, which a page can't show, so shift them
+        // all into the corner, keeping their places relative to each other
         if (parentId === ROOT_ID) {
             moveIntoCorner(state, info);
         }
@@ -986,8 +987,8 @@ function givePages(state: LayoutState, info: GraphInfo, parentId: string, newIds
             firstPage = info.topLevelShown;
         }
 
-        // from the top-left out to the far edges of its most important children, plus the gap after them, so the next
-        // page starts right where its first box does; never 0, so pages can be counted
+        // out to the far edges of the first page's children plus GAP, so the next page starts where its first box
+        // does; at least 1, so pages can be counted
         let width = 1;
         let height = 1;
         for (const id of firstPage) {
@@ -1099,21 +1100,20 @@ export function resetNode(state: LayoutState, info: GraphInfo, id: string): void
 }
 
 /**
- * Moves a box to a new home within its parent. It stays on the page it's on, wherever it goes, and its siblings forget
- * pushing it, so it stays where it's put.
+ * Moves a box to a new home within its parent. It stays on its current page, and its siblings forget pushing it so it
+ * stays where it's put.
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The box.
- * @param position Where it should be drawn, relative to the top-left of its parent's current page. Past the parent's
- *   right or bottom edge is fine, since the parent grows to fit; past its left or top edge stops at the edge, since
- *   those never move.
+ * @param position Where it should be drawn, relative to its parent's current page. Past the right or bottom edge is
+ *   fine (the parent grows); past the left or top edge is clamped to it.
  */
 export function moveTo(state: LayoutState, info: GraphInfo, id: string, position: Position): void {
     const parentId = info.nodesById.get(id)!.parent!;
     const origin = pageOrigin(state, parentId);
     state.homes.set(id, { x: origin.x + Math.max(0, position.x), y: origin.y + Math.max(0, position.y) });
 
-    // it's where the user put it now, so no sibling changing size moves it back to where it was pushed from
+    // the user placed it, so no sibling resizing should move it back
     state.owed.delete(id);
     for (const [pusherId, pushes] of state.pushes) {
         const mentioned = pushes.right.concat(pushes.down).some(function mentions(push: Push): boolean {
@@ -1128,8 +1128,8 @@ export function moveTo(state: LayoutState, info: GraphInfo, id: string, position
 }
 
 /**
- * Makes sure a box that was just dropped isn't past its directory's right or bottom edge: a directory the user resized
- * grows just enough to hold it, and its page. Directories without a size the user set fit their children anyway.
+ * After a drop, grows each resized ancestor just enough to hold the box and its page. Unresized directories already fit
+ * their children.
  * @param state The view state. Too-small open sizes are raised.
  * @param info The graph lookups.
  * @param id The box that was dropped.
@@ -1187,7 +1187,8 @@ function setSize(state: LayoutState, info: GraphInfo, id: string, size: Size): v
         state.openSizes.set(id, { width: Math.max(min.width, size.width), height: Math.max(min.height, size.height) });
         state.heldSizes.delete(id);
 
-        // a size between the ones tried can cut differently; room for a strip on every side always fits
+        // this size may still not cut to fit (minOpenSize only tried a few), so fall back to room for every strip,
+        // which always fits
         if (!fitPageToSize(state, info, id)) {
             const most = roomForEveryStrip(smallestRoom(state, info, id));
             const set = state.openSizes.get(id)!;
@@ -1200,10 +1201,11 @@ function setSize(state: LayoutState, info: GraphInfo, id: string, size: Size): v
 }
 
 /**
- * Finds the smallest an open box can be resized to, for the size asked for: room for its biggest child, plus only the
- * strips its pages need at that size. Strips are all that changes how much room a page needs, so it tries room for
- * none, then one, on a copy; room for two always fits. Widths come first, since they decide which children share a
- * column.
+ * Finds the smallest size an open box can be resized to: room for its biggest child plus the strips its pages need at
+ * the size asked for.
+ *
+ * - tries room for 0 strips, then 1, on a copy; 2 always fits
+ * - width first, since it decides which children share a column
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The open box.
@@ -1217,7 +1219,7 @@ function minOpenSize(state: LayoutState, info: GraphInfo, id: string, size: Size
         return most;
     }
 
-    // the narrowest whose columns fit, with all the height strips could need, then the shortest at that width
+    // narrowest width that fits (at max height), then shortest height at that width
     function fitsAtWidth(width: number): boolean {
         return cutsToFit(state, info, id, { width: Math.max(width, size.width), height: Math.max(most.height, size.height) });
     }
@@ -1289,9 +1291,11 @@ function cutsToFit(state: LayoutState, info: GraphInfo, id: string, size: Size):
 }
 
 /**
- * Cuts a directory's pages to fit the size the user gave it: columns of pages across, each as wide as fits, then pages
- * down each column, each as tall as fits. A page leaves room for exactly the strips it has, so every page fits and
- * turning never changes the box. The current page stays in view.
+ * Cuts a resized directory's pages to fit its size.
+ *
+ * - first into columns of pages, each as wide as fits, then each column into pages, each as tall as fits
+ * - each page leaves room for exactly the strips it has, so every page fits and turning never resizes the box
+ * - the current page stays in view
  * @param state The view state. The directory's page and its children's pages change.
  * @param info The graph lookups.
  * @param id The directory, open, with a size the user gave it.
@@ -1305,8 +1309,8 @@ function fitPageToSize(state: LayoutState, info: GraphInfo, id: string): boolean
     }
     const rects = placedChildRects(state, info, id);
 
-    // cut from the current page's top-left in a direction the user turned in, and otherwise from the layout's edge, so
-    // a left or top strip only ever comes from turning right or down
+    // cut from the current page's corner along axes the user has turned on, else from the layout's edge, so a left or
+    // top strip only appears after turning right or down
     const past = hiddenSides(state, info, id);
     const kept = pageOrigin(state, id);
     const anchor = { x: past.left.length > 0 ? kept.x : Infinity, y: past.top.length > 0 ? kept.y : Infinity };
@@ -1334,8 +1338,8 @@ function fitPageToSize(state: LayoutState, info: GraphInfo, id: string): boolean
         return rects.get(childId)!.y;
     }
 
-    // the page starting at the anchor is drawn from where the current page is now, unless a box on it is further left
-    // or up, so a box the user moved stays where they put it; every other page is drawn from the top-left of its boxes
+    // the anchor page keeps the current page's origin (moved left or up if a box is past it), so moved boxes stay
+    // put; other pages start at their boxes' top-left
     function originOf(ids: string[], atAnchor: boolean): Position {
         const corner = cornerOf(rects, ids);
         if (!atAnchor) {
@@ -1357,8 +1361,8 @@ function fitPageToSize(state: LayoutState, info: GraphInfo, id: string): boolean
         allFit = allFit && column.fits;
         const columnWidth = width - stripRoomIf(column.hasBefore) - stripRoomIf(column.hasAfter);
 
-        // a page down the column fits if it squishes across, as it's drawn, and then down into the height its top and
-        // bottom strips leave
+        // a page in the column fits if it squishes across to the column's width, then down into the height its
+        // strips leave
         const fitsDown = function fitsDown(ids: string[], hasTop: boolean, hasBottom: boolean, atAnchor: boolean): boolean {
             const room = height - stripRoomIf(hasTop) - stripRoomIf(hasBottom);
             const origin = originOf(ids, column.atAnchor && atAnchor);
@@ -1379,8 +1383,7 @@ function fitPageToSize(state: LayoutState, info: GraphInfo, id: string): boolean
         }
     }
 
-    // the page starting at the anchor shows, drawn from its boxes; if it has none, like when boxes moved since it was
-    // turned to, the page of the box nearest it
+    // show the anchor page, or if it's empty (e.g. its boxes moved since), the page of the box nearest the anchor
     let current: PageCell = { column: 0, row: 0 };
     const hasBoxes = (info.childrenById.get(id) ?? []).some(function isOnFirst(childId: string): boolean {
         const cell = state.childPages.get(childId);
@@ -1468,8 +1471,8 @@ export function openNode(state: LayoutState, info: GraphInfo, id: string): void 
 }
 
 /**
- * Shows a node: opens every directory holding it, from the top down, and turns each to the page the next one down is
- * on, so the node has a box in view. It's on its page, but not necessarily in the page's middle.
+ * Brings a node into view: opens each ancestor from the top down and turns each to the page holding the next one.
+ * Doesn't center it.
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The node to show.
@@ -1496,9 +1499,10 @@ export function showNode(state: LayoutState, info: GraphInfo, id: string): void 
 }
 
 /**
- * Closes the directories earlier jumps opened, deepest first, so the boxes around each move back as it closes. Ones on
- * the way to the node being jumped to stay open, and so do ones holding a directory the user opened, so that one
- * doesn't vanish inside a closed box.
+ * Closes directories opened by earlier jumps, deepest first so neighbors move back as each closes. These stay open:
+ *
+ * - ancestors of the node being jumped to
+ * - directories holding one the user opened by hand, so it doesn't vanish inside a closed box
  * @param state The view state.
  * @param info The graph lookups.
  * @param keep The node being jumped to and every directory around it.

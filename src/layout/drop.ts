@@ -57,9 +57,8 @@ function pushClear(pusher: Rect, other: Rect, direction: Direction): void {
 }
 
 /**
- * Pushes boxes out from under a dropped box, and boxes those hit out from under them, until nothing overlaps. A pushed
- * box pushes what it hits the same way it was pushed, so a chain only ever moves away from the dropped box, never back
- * under it.
+ * Pushes boxes out from under a dropped box, and so on down the chain, until nothing overlaps. Each pushed box pushes
+ * what it hits the same way, so a chain only moves away from the dropped box, never back under it.
  * @param rects Every sibling's rect, the dropped box included. Not changed.
  * @param droppedId The dropped box, which never moves.
  * @param onlyRightOrDown True to push only right or down, for when pushing away would go past an edge.
@@ -117,10 +116,11 @@ function anyPastEdge(rects: Map<string, Rect>): boolean {
 }
 
 /**
- * Makes room for a dropped box: what it landed on moves away from it, and what those hit moves too, on any page, since
- * every page shares one layout and a box hidden on another page would otherwise end up under it. The dropped box stays
- * put. Inside a directory nothing goes past the layout's left or top edge; if it would, everything is pushed right or
- * down instead.
+ * Makes room for a dropped box, which stays put: what it landed on moves away, and so on down the chain.
+ *
+ * - works across all pages, since they share one layout and a box hidden on another page would end up under it
+ * - inside a directory nothing goes past the layout's left or top edge; if it would, everything is pushed right or
+ *   down instead
  * @param state The view state. Pushed boxes get new homes.
  * @param info The graph lookups.
  * @param droppedId The box that was just dropped.
@@ -155,9 +155,8 @@ export function settleDrop(state: LayoutState, info: GraphInfo, droppedId: strin
 }
 
 /**
- * Drops a box at a spot among its siblings: it lands exactly there (a home is where a box is drawn), nothing it
- * didn't land on moves, and what it did land on is pushed out of the way. If that makes its directory grow, the
- * directory's own neighbors make room, the same as any size change.
+ * Drops a box at a spot among its siblings: it lands exactly there, only what it landed on is pushed away, and if its
+ * directory grows, the directory's neighbors make room like any size change.
  * @param state The view state.
  * @param info The graph lookups.
  * @param id The dropped box.

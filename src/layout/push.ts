@@ -3,8 +3,8 @@ import { overlapsWithGap, Position, Rect } from './geometry';
 // Moving siblings out of a box's way as it changes size, and back. Each box records whom it pushed and how far, so a
 // box shrinking takes back exactly what it pushed, and closing undoes opening in any order.
 
-// one time a box moved its siblings by changing size: how far, and which ones. Growing pushes (a positive amount) and
-// shrinking pulls (a negative one)
+// one time a box moved its siblings by changing size: how far, and which ones. Positive is a push (it grew), negative
+// a pull (it shrank)
 export interface Push {
     amount: number;
     ids: string[];
@@ -29,8 +29,8 @@ export function addOwed(owed: Map<string, Position>, id: string, dx: number, dy:
 }
 
 /**
- * Makes the moves boxes owe, for each one whose way is clear now: it wouldn't land on any box it isn't already
- * touching. One that moves can clear the way for another, so it checks again until none can move.
+ * Makes the moves boxes owe once their way is clear (they wouldn't land on a box they aren't already touching).
+ * Repeats until none can move, since one move can clear the way for another.
  * @param owed How far each box still has to move back. Paid moves are cleared.
  * @param before Every sibling before this change, to tell what each was already touching.
  * @param after Where each sibling is going. Changed in place.
@@ -79,8 +79,8 @@ export function moveInPath(before: Map<string, Rect>, after: Map<string, Rect>, 
 }
 
 /**
- * Brings along any box a pushed box would land on, moved the same way as the box that hit it, until nothing pushed
- * lands on anything it wasn't already touching. They join the push's paths, so changing back takes them back too.
+ * Brings along any box a pushed box would land on, moving it the same way, until nothing lands on anything new. They
+ * join the push's paths, so changing back takes them back too.
  * @param before Every sibling before the push.
  * @param after Where each sibling goes. Changed in place.
  * @param beside The boxes pushed across. Grows.
@@ -129,9 +129,8 @@ export function copyPushes(pushes: Pushes | undefined): Pushes {
 }
 
 /**
- * Takes back a box's latest pushes in one direction, as far as a change of size the other way goes: shrinking takes
- * back the latest pushes, and growing gives back the latest pulls. A push taken back in full is gone; one taken back
- * partly keeps what's left.
+ * Undoes a box's latest pushes in one direction, as far as a size change the other way goes (shrinking undoes pushes,
+ * growing undoes pulls). A fully undone push is removed; a partly undone one keeps the rest.
  * @param pushes The box's pushes in that direction, oldest first. Changed in place, so pass a copy.
  * @param change How much the box changed size that way.
  * @param rects The siblings' rects, moved in place as their pushes are taken back.
@@ -201,9 +200,9 @@ export function forgetPushed(pushes: Pushes, siblingId: string): void {
 }
 
 /**
- * Keeps boxes from being pulled onto each other. A box whose pull would land it on a box it wasn't already overlapping
- * stays where it was instead. That can put it in another pulled box's way, so it checks again until nothing lands on
- * anything; each pass only puts boxes back, so it always stops.
+ * Keeps boxes from being pulled onto each other: a box whose pull would land it on a box it wasn't already overlapping
+ * stays put. That can block another pulled box, so it repeats until nothing lands on anything (each pass only puts
+ * boxes back, so it always stops).
  * @param before Every sibling's rect before the pull.
  * @param after Where each sibling would go. Changed in place.
  */
@@ -245,8 +244,8 @@ function landsOnAnother(id: string, rect: Rect, before: Map<string, Rect>, after
 }
 
 /**
- * Finds the boxes in a growing box's path in one direction: those past its edge that share its column (going down) or
- * row (going right), then those past them in theirs, since a moved box would run into them.
+ * Finds the boxes in a growing box's path in one direction: those past its edge in its column (down) or row (right),
+ * then those past them in turn, since moved boxes would run into them.
  * @param siblings The boxes that might be in the way, where they're drawn.
  * @param path The growing box's range across the direction (start to end) and its edge along it.
  * @param direction 'down' for a column, 'right' for a row.

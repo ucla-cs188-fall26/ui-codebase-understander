@@ -1,10 +1,8 @@
 import { Rect, Size } from './geometry';
 
-// where the External box sits: outside the repo's box, on any side of it, at a gap the user chooses by dragging it.
-// The repo's box only grows right and down, and External grows right and down too, so each direction is kept by the
-// edges that face each other: right of the repo, External's left edge stays a gap past the repo's right edge; left of
-// it, External's right edge stays a gap before the repo's left edge; and so on. However either box grows, they keep
-// their gap and never run into each other
+// where the External box sits: outside the repo's box, on any side, at a gap the user sets by dragging. Both boxes
+// only grow right and down, so the gap is kept between the edges that face each other (e.g. right of the repo,
+// External's left edge stays a gap past the repo's right edge). However either grows, they never run into each other
 
 // which side of the repo's box External is on, in one direction: before it (left or above), after it (right or below),
 // or alongside it, overlapping its span in that direction

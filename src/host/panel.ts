@@ -172,8 +172,8 @@ export async function openGraphPanel(context: vscode.ExtensionContext): Promise<
         if (message.type === 'open') {
             const uri = vscode.Uri.joinPath(workspaceUri, message.path);
             if (message.kind === 'file') {
-                // in a group the graph isn't in, so the graph stays in view: one that's already open if there is one,
-                // so each file opens as a tab there instead of splitting the window again; otherwise a new one beside
+                // open outside the graph's group so it stays in view: an open group if there is one (so files become
+                // tabs, not new splits), else a new one beside
                 await vscode.window.showTextDocument(uri, { viewColumn: otherColumn(panel) });
             } else {
                 await vscode.commands.executeCommand('revealInExplorer', uri);
@@ -181,21 +181,20 @@ export async function openGraphPanel(context: vscode.ExtensionContext): Promise<
         }
 
         if (message.type === 'openPlaces' && message.places.length > 0) {
-            // every place as VS Code knows it: the file, and its lines from the start of the first to the end of the
-            // last
+            // each place as a VS Code location: the file, from the start of the first line to the end of the last
             const locations = message.places.map(function toLocation(place: Place): vscode.Location {
                 const range = new vscode.Range(place.lines.start - 1, 0, place.lines.end - 1, Number.MAX_SAFE_INTEGER);
                 return new vscode.Location(vscode.Uri.joinPath(workspaceUri, place.path), range);
             });
 
-            // the first place opens, beside the graph like any file; for several, VS Code's peek view under it lists
-            // them all, with each one's code, the way Peek References does
+            // open the first place beside the graph; for several, VS Code's peek view lists them all, like Peek
+            // References
             const first = locations[0];
             const editor = await vscode.window.showTextDocument(first.uri, { viewColumn: otherColumn(panel), selection: first.range });
             editor.revealRange(first.range, vscode.TextEditorRevealType.InCenter);
             if (locations.length > 1) {
-                // the peek opens in the code editor with focus, so focus the one just opened, beside the graph;
-                // otherwise it can open in the graph's group
+                // the peek opens in the focused editor, so focus the one beside the graph, or it could open in the
+                // graph's group
                 await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
                 await vscode.commands.executeCommand('editor.action.peekLocations', first.uri, first.range.start, locations, 'peek');
             }
@@ -302,8 +301,7 @@ async function openFlowPanel(context: vscode.ExtensionContext, workspaceFolder: 
  * @returns The column to open in.
  */
 function otherColumn(panel: vscode.WebviewPanel): vscode.ViewColumn {
-    // the group the graph's tab is in, found from the tabs, since the panel's own column can be out of date after
-    // its tab is moved
+    // find the graph's group from the tabs, since the panel's own column can be stale after its tab moves
     const graphColumn = graphTabColumn() ?? panel.viewColumn ?? vscode.ViewColumn.One;
     let right: vscode.ViewColumn | undefined = undefined;
     let left: vscode.ViewColumn | undefined = undefined;
@@ -334,8 +332,8 @@ function graphTabColumn(): vscode.ViewColumn | undefined {
 }
 
 /**
- * Lists the language models this extension may use: not ones it's found VS Code keeps to itself, and not ones the user
- * hasn't allowed.
+ * Lists the language models this extension may use, skipping ones found to be blocked and ones the user hasn't
+ * allowed.
  * @param context The extension context, which remembers blocked models and knows what's allowed.
  * @param models The models VS Code offered.
  * @returns Them, as the webview shows them.

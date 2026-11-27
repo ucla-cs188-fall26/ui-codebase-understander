@@ -3,9 +3,8 @@ import { AliasConfig } from './aliases';
 import { resolveImport } from './resolve';
 import { Collector } from './syntax';
 
-// how files share values: what each name in a file is set to, and what each file exports, kept simple enough to
-// follow a name across files once every file is read, like Config back to the object lib/config.ts exports, or
-// app.api.router back to the router in app/api/index.js
+// how files share values: what each name in a file is set to and what each file exports. Kept simple enough to follow
+// a name across files once all are read, like Config back to the object lib/config.ts exports
 
 // what a name, export or property is set to
 export type Expr =

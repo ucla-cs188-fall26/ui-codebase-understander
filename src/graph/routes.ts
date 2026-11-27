@@ -4,9 +4,9 @@ import { Expr, exprOf, FoundModule, makeFollower } from './modules';
 import { Collector, lineOf } from './syntax';
 import { LineRange } from './types';
 
-// the server side of web requests: the routes a file handles, like router.get('/users/:id', handler), and the full
-// path each one ends up at once routers mounted inside other routers, like router.use('/api', usersRouter), add their
-// prefixes. Express, and libraries written like it (Koa's router, Fastify, Hono), define routes this way
+// the server side of web requests: the routes a file handles, like router.get('/users/:id', handler), and each one's
+// full path after mounted routers add their prefixes, like router.use('/api', usersRouter). Works for Express and
+// libraries like it (Koa's router, Fastify, Hono)
 
 // the request methods a route can be defined for, and all for every method
 const ROUTE_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'all'];
@@ -42,9 +42,8 @@ export interface RouteHandler {
 }
 
 /**
- * Makes a collector for the routes a file defines and where it mounts routers, to find them while its syntax tree is
- * walked. What its names are set to and what it exports, which mounts are followed through, come from
- * moduleCollector.
+ * Makes a collector for the routes a file defines and where it mounts routers, found while its syntax tree is walked.
+ * Names and exports, for following mounts, come from moduleCollector.
  * @param file The file's syntax tree.
  * @returns The collector.
  */
@@ -163,9 +162,9 @@ interface RouterRef {
 }
 
 /**
- * Works out the full path of every route in the repo: each route's own path, after the prefixes of every router it's
- * mounted inside, following mounts across files through requires, imports and exports. A router mounted in more than
- * one place has a route for each. A mount that can't be followed leaves its prefix off the front.
+ * Works out every route's full path: its own path after the prefixes of every router it's mounted in, following mounts
+ * across files. A router mounted in several places gets a route for each; a mount that can't be followed adds no
+ * prefix.
  * @param routesByFile Every code file, mapped to its routes, from scanFile.
  * @param modulesByFile Every code file's names and exports, from scanFile, for following mounts across files.
  * @param files Every file in the repo, for working out which file an import means.

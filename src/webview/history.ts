@@ -3,9 +3,8 @@ import { showNode } from '../layout/state';
 import { redraw, view } from './view';
 import { centerOn } from './viewport';
 
-// going back and forward through what's been selected, like a browser's back and forward: every box or arrow the
-// selection moves to is noted, and back returns to the one before, opening the boxes around it so it can be seen.
-// It lasts while the panel is open, and isn't saved
+// back and forward through the selection, like a browser's: each box or arrow selected is noted, and back returns to
+// the one before, opening the boxes around it. Lasts while the panel is open; not saved
 
 // how many selections are kept, like VS Code's own Go Back; past that, the oldest drops off
 const HISTORY_LIMIT = 50;
@@ -17,10 +16,9 @@ const entries: Entry[] = [];
 let index = -1;
 
 /**
- * Notes the selection as it is now, if it's something new, so back can return to what came before. Called on every
- * redraw, so every way of selecting is noted in one place: clicking a box, an arrow, or a row in the sidebar. Nothing
- * selected, or the same as last time, notes nothing; and going back or forward doesn't note itself either, since the
- * selection is then already the entry it went to.
+ * Notes the current selection if it's new, so back can return to what came before. Called on every redraw, so every
+ * way of selecting (a box, an arrow, a sidebar row) is noted in one place. Notes nothing when nothing is selected, the
+ * selection hasn't changed, or it came from going back or forward.
  */
 export function noteSelection(): void {
     const entry = currentEntry();

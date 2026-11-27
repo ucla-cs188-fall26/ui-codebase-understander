@@ -48,9 +48,8 @@ function makeBox(label: string, kind: string, rect: Rect): HTMLElement {
 }
 
 /**
- * While dragging, checks whether one of the dragged box's own arrows has its other end under the box, so it would be
- * a stub pointing back into the box it comes from. Arrows between other boxes are always drawn; where they end under
- * the dragged box, they pass beneath it, since it paints on top.
+ * While dragging, checks whether one of the dragged box's own arrows has its other end under the box, which would draw
+ * a stub pointing back into it. Arrows between other boxes always draw, passing beneath the dragged box.
  * @param arrow The placed arrow.
  * @param rects Every box's rect, with the dragged box already moved by the drag.
  * @returns True if one end is the dragged box (or inside it) and the other is under it; always false when nothing is
@@ -67,13 +66,11 @@ function endsUnderDraggedBox(arrow: Arrow, rects: Map<string, Rect>): boolean {
         return point.x > dragged.x && point.x < dragged.x + dragged.width && point.y > dragged.y && point.y < dragged.y + dragged.height;
     }
 
-    // an end that belongs to the dragged box (or something in it, strips included) moves with it, so it's never
-    // hidden by it
+    // ends on the dragged box or inside it (strips included) move with it, so they're never hidden by it
     const fromDragged = isInside(nodeOfEnd(arrow.from), draggingId, view.info.nodesById);
     const toDragged = isInside(nodeOfEnd(arrow.to), draggingId, view.info.nodesById);
 
-    // only the dragged box's own arrows to the outside can turn into stubs; arrows between other boxes pass under it,
-    // and arrows inside it move with it
+    // only the dragged box's arrows to the outside can become stubs; others pass under it or move with it
     if (fromDragged === toDragged) {
         return false;
     }
@@ -174,8 +171,7 @@ function drawGraph(): void {
         }
         const faint = !lit && view.arrowMode === 'default';
 
-        // an arrow drawn on the dragged box isn't cut where the dragged box covers other boxes, since it paints on
-        // top of them
+        // arrows on the dragged box paint above the boxes it covers, so they aren't cut there
         const onDragged = dragged !== undefined
             && (isInside(nodeOfEnd(edges[i].from), draggingId!, view.info.nodesById) || isInside(nodeOfEnd(edges[i].to), draggingId!, view.info.nodesById));
         // only boxes near enough for their cut-out or fade bands to reach the arrow
@@ -246,8 +242,8 @@ function drawGraph(): void {
         world.appendChild(box);
     }
 
-    // note the selection for back and forward, then keep the sidebar in step with it; not on every move of a drag or
-    // resize, which changes nothing in it, so rebuilding it then would be wasted work
+    // record the selection for back and forward, then update the sidebar, except mid drag or resize, which don't
+    // change it
     noteSelection();
     if (!isMovingBox()) {
         drawSidebar();
@@ -587,8 +583,8 @@ function handleMessage(event: MessageEvent<ExtensionToWebview>): void {
             layOutChildren(view.state, view.info, id);
         }
 
-        // a page too big for the size its box was given gets room, instead of squishing boxes off it; held room isn't
-        // saved, so it's worked out again here
+        // held sizes aren't saved, so recompute them: a page too big for its box's size gets room instead of being
+        // squished
         holdPages(view.state, view.info);
 
         applyCamera();

@@ -26,10 +26,13 @@ export function scanImports(source: string, path = 'file.ts'): FoundImport[] {
 }
 
 /**
- * Makes a collector for a file's imports, to find them while its syntax tree is walked: import and export ... from
- * statements, import x = require(...), require(...) and import(...) calls, import(...) types, and declare module './x'
- * in a module, wherever they're written. A path built at runtime, like require(name), can't be read without running
- * the code, so it's skipped.
+ * Makes a collector for a file's imports, found while its syntax tree is walked, wherever they're written:
+ *
+ * - import and export ... from statements, and import x = require(...)
+ * - require(...) and import(...) calls, and import(...) types
+ * - declare module './x' in a module
+ *
+ * Paths built at runtime, like require(name), are skipped.
  * @param file The file's syntax tree.
  * @returns The collector; its result is the imports, in the order they're written.
  */

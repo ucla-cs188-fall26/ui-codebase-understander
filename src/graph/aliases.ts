@@ -1,9 +1,10 @@
 import * as ts from 'typescript';
 import { posix } from 'path';
 
-// import aliases, like @/lib/config meaning lib/config, from the compilerOptions in tsconfig.json and jsconfig.json:
-// paths maps patterns to folders, and baseUrl is a folder bare imports can start from. Next.js, Vite, Nuxt and
-// SvelteKit projects, and many TypeScript backends, set these up
+// import aliases from the compilerOptions in tsconfig.json and jsconfig.json, like @/lib/config meaning lib/config
+// - paths maps patterns to folders
+// - baseUrl is a folder bare imports can start from
+// common in Next.js, Vite, Nuxt, SvelteKit and many TypeScript backends
 
 // one config file's aliases, with every folder in it already made repo-relative
 export interface AliasConfig {
