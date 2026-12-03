@@ -6,7 +6,7 @@ between them (imports, events, messages, web requests) as arrows.
 ## Run it
 
 1. `npm install`
-2. Press **F5** (**Run and Debug** > **Run Extension**). A second VS Code window opens with the extension loaded.
+2. Press **F5** (**Run** > **Start Debugging**) or **Ctrl+F5** (**Run** > **Run Without Debugging**). A second VS Code window opens with the extension loaded.
 3. In that window, open a folder, then run **Codeflow: Open Graph** from the Command Palette.
 
 After changing code, reload that window with **Developer: Reload Window**.
