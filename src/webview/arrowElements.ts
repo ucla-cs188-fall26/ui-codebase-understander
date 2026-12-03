@@ -105,6 +105,11 @@ export function makeArrow(arrow: Arrow, edge: VisibleEdge, zIndex: number, under
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.classList.add('arrow');
 
+    // Keep the native hover hint limited to the edge kind and names; generated descriptions live in the sidebar.
+    const descriptionTitle = document.createElementNS(SVG_NS, 'title');
+    descriptionTitle.textContent = arrowTitle(edge);
+    svg.appendChild(descriptionTitle);
+
     // its kind, and whether it's a runtime link, which draws dashed; the page's styles read these
     svg.classList.add('arrow-' + edge.kind);
     if (isRuntimeKind(edge.kind)) {
@@ -200,10 +205,6 @@ export function makeArrow(arrow: Arrow, edge: VisibleEdge, zIndex: number, under
     }
     hit.addEventListener('click', select);
 
-    // what it stands for, on hover
-    const title = document.createElementNS(SVG_NS, 'title');
-    title.textContent = arrowTitle(edge);
-    hit.appendChild(title);
     group.appendChild(hit);
 
     return svg;

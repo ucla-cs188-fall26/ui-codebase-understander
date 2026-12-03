@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'crypto';
 import { loadGraph } from './loadGraph';
-import { ExtensionToWebview, FlowScenario, ModelOption, modelKey, Place, SavedFlow, StyleColors, WebviewToExtension } from '../messages';
+import { edgeDescriptionKey, ExtensionToWebview, FlowScenario, ModelOption, modelKey, Place, SavedFlow, StyleColors, WebviewToExtension } from '../messages';
 import { SavedLayout } from '../layout/saved';
 import { Graph } from '../graph/types';
 import { CODE_EXTENSIONS } from '../graph/imports';
@@ -12,6 +12,8 @@ const LAYOUT_KEY = 'codeflow.layout';
 const FLOWS_KEY = 'codeflow.flows';
 const MODEL_KEY = 'codeflow.languageModel';
 const BLOCKED_MODELS_KEY = 'codeflow.blockedLanguageModels';
+const EDGE_DESCRIPTIONS_KEY = 'codeflow.edgeDescriptions';
+const PREVIOUS_EDGE_DESCRIPTIONS_KEY = 'codeflow.previousEdgeDescriptions';
 
 // the graph panel that's open, so commands like Reset Layout can reach it; undefined when it's closed
 let currentPanel: vscode.WebviewPanel | undefined = undefined;
@@ -69,7 +71,9 @@ export async function openGraphPanel(context: vscode.ExtensionContext): Promise<
                 const layout = context.workspaceState.get<SavedLayout>(LAYOUT_KEY);
                 const selectedModel = context.workspaceState.get<ModelOption>(MODEL_KEY);
                 const flows = context.workspaceState.get<SavedFlow[]>(FLOWS_KEY, []);
-                const reply: ExtensionToWebview = { type: 'graph', graph: graph, layout: layout, selectedModel: selectedModel, flows: flows };
+                const edgeDescriptions = context.workspaceState.get<Record<string, string>>(EDGE_DESCRIPTIONS_KEY, {});
+                const previousEdgeDescriptions = context.workspaceState.get<Record<string, string>>(PREVIOUS_EDGE_DESCRIPTIONS_KEY, {});
+                const reply: ExtensionToWebview = { type: 'graph', graph: graph, layout: layout, selectedModel: selectedModel, flows: flows, edgeDescriptions, previousEdgeDescriptions };
                 panel.webview.postMessage(reply);
             } catch (error) {
                 vscode.window.showErrorMessage('Could not build the graph: ' + String(error));
@@ -108,6 +112,50 @@ export async function openGraphPanel(context: vscode.ExtensionContext): Promise<
 
         if (message.type === 'selectModel') {
             await context.workspaceState.update(MODEL_KEY, message.model);
+        }
+
+        if (message.type === 'saveDescriptions') {
+            await context.workspaceState.update(EDGE_DESCRIPTIONS_KEY, message.descriptions);
+            await context.workspaceState.update(PREVIOUS_EDGE_DESCRIPTIONS_KEY, message.previous);
+        }
+
+        if (message.type === 'resetDescriptions') {
+            await context.workspaceState.update(EDGE_DESCRIPTIONS_KEY, {});
+            await context.workspaceState.update(PREVIOUS_EDGE_DESCRIPTIONS_KEY, {});
+        }
+
+        if (message.type === 'generateDescriptions') {
+            const selected = message.model;
+            try {
+                if (selected === undefined) {
+                    panel.webview.postMessage({ type: 'edgeDescriptions', descriptions: {}, previous: {}, status: 'Choose a language model first.' });
+                    return;
+                }
+                const models = await vscode.lm.selectChatModels({ id: selected.id, vendor: selected.vendor });
+                const model = models.find((candidate) => candidate.id === selected.id && candidate.vendor === selected.vendor);
+                if (model === undefined) {
+                    panel.webview.postMessage({ type: 'edgeDescriptions', descriptions: context.workspaceState.get(EDGE_DESCRIPTIONS_KEY, {}), previous: context.workspaceState.get(PREVIOUS_EDGE_DESCRIPTIONS_KEY, {}), status: 'The selected model is no longer available. Find models and choose another.' });
+                    return;
+                }
+                await context.workspaceState.update(MODEL_KEY, selected);
+                const graph = await graphPromise;
+                const prompt = await buildDescriptionPrompt(activeWorkspaceFolder, graph, model);
+                const response = await model.sendRequest([vscode.LanguageModelChatMessage.User(prompt)], {});
+                let responseText = '';
+                for await (const part of response.stream) {
+                    if (part instanceof vscode.LanguageModelTextPart) {
+                        responseText += part.value;
+                    }
+                }
+                const generated = parseEdgeDescriptions(responseText, graph);
+                const current = context.workspaceState.get<Record<string, string>>(EDGE_DESCRIPTIONS_KEY, {});
+                const previous = Object.keys(current).length > 0 ? current : context.workspaceState.get<Record<string, string>>(PREVIOUS_EDGE_DESCRIPTIONS_KEY, {});
+                await context.workspaceState.update(PREVIOUS_EDGE_DESCRIPTIONS_KEY, previous);
+                await context.workspaceState.update(EDGE_DESCRIPTIONS_KEY, generated);
+                panel.webview.postMessage({ type: 'edgeDescriptions', descriptions: generated, previous, status: Object.keys(generated).length === 0 ? 'The model returned no valid descriptions.' : 'Generated descriptions for ' + Object.keys(generated).length + ' relationships.' });
+            } catch (error) {
+                panel.webview.postMessage({ type: 'edgeDescriptions', descriptions: context.workspaceState.get(EDGE_DESCRIPTIONS_KEY, {}), previous: context.workspaceState.get(PREVIOUS_EDGE_DESCRIPTIONS_KEY, {}), status: 'Description generation failed: ' + String(error) });
+            }
         }
 
         if (message.type === 'generateFlows') {
@@ -428,6 +476,92 @@ ${source.join('\n\n')}`;
         prompt = makePrompt();
     }
     return prompt;
+}
+
+async function buildDescriptionPrompt(workspaceFolder: vscode.WorkspaceFolder, graph: Graph, model: vscode.LanguageModelChat): Promise<string> {
+    const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+    let edges = graph.edges.slice(0, 500).map((edge, index) => ({ id: String(index), from: edge.from, to: edge.to, kind: edge.kind, name: edge.name, lines: edge.lines }));
+    const fileIds = new Set<string>();
+    for (const edge of graph.edges.slice(0, 500)) {
+        if (nodesById.get(edge.from)?.kind === 'file') {
+            fileIds.add(edge.from);
+        }
+        if (nodesById.get(edge.to)?.kind === 'file') {
+            fileIds.add(edge.to);
+        }
+    }
+    const decoder = new TextDecoder();
+    const excerpts: string[] = [];
+    let budget = Math.min(10000, Math.max(2000, Math.floor(model.maxInputTokens * 0.25)));
+    for (const id of fileIds) {
+        if (budget <= 0) {
+            break;
+        }
+        const node = nodesById.get(id)!;
+        try {
+            const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(workspaceFolder.uri, node.path));
+            const content = decoder.decode(bytes).slice(0, Math.min(1200, budget));
+            if (content.length > 0) {
+                excerpts.push('FILE ' + node.path + '\n' + content);
+                budget -= content.length;
+            }
+        } catch { /* A changed or removed file can be omitted. */ }
+    }
+    let nodes = graph.nodes.slice(0, 500).map(({ id, kind, path }) => ({ id, kind, path }));
+    function makePrompt(): string {
+        return `Describe the code relationships in this repository graph. Each arrow may represent a static import or a runtime event, message, or request. Use the provided source excerpts and edge metadata as evidence. Do not claim runtime call order from imports alone. Write one concise sentence per edge, describing what the relationship means. Return only JSON: {"descriptions":[{"id":"edge id","description":"Short description"}]}. Include only edge ids supplied below, and omit an edge if evidence is insufficient.\n\nNODES:\n${JSON.stringify(nodes)}\n\nEDGES:\n${JSON.stringify(edges)}\n\nSOURCE EXCERPTS:\n${excerpts.join('\n\n')}`;
+    }
+    const targetTokens = Math.max(512, Math.floor(model.maxInputTokens * 0.82));
+    let prompt = makePrompt();
+    for (let attempt = 0; attempt < 12 && await model.countTokens(prompt) > targetTokens; attempt++) {
+        if (excerpts.length > 0) {
+            excerpts.pop();
+        } else if (edges.length > 30) {
+            edges = edges.slice(0, Math.floor(edges.length * 0.7));
+        } else if (nodes.length > 30) {
+            nodes = nodes.slice(0, Math.floor(nodes.length * 0.7));
+        } else {
+            break;
+        }
+        prompt = makePrompt();
+    }
+    return prompt;
+}
+
+function parseEdgeDescriptions(text: string, graph: Graph): Record<string, string> {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(text);
+    } catch {
+        const match = text.match(/\{[\s\S]*\}/);
+        if (!match) {
+            return {};
+        }
+        try {
+            parsed = JSON.parse(match[0]);
+        } catch {
+            return {};
+        }
+    }
+    if (typeof parsed !== 'object' || parsed === null || !('descriptions' in parsed) || !Array.isArray(parsed.descriptions)) {
+        return {};
+    }
+    const result: Record<string, string> = {};
+    const edges = graph.edges.slice(0, 500);
+    for (const item of parsed.descriptions) {
+        if (typeof item !== 'object' || item === null || !('id' in item) || !('description' in item)) {
+            continue;
+        }
+        const index = Number(item.id);
+        if (!Number.isInteger(index) || index < 0 || index >= edges.length || typeof item.description !== 'string') {
+            continue;
+        }
+        const description = item.description.trim().slice(0, 300);
+        if (description.length > 0) {
+            result[edgeDescriptionKey(edges[index])] = description;
+        }
+    }
+    return result;
 }
 
 /**

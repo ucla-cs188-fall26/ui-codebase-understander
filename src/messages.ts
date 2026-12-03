@@ -39,6 +39,17 @@ export interface GraphMessage {
     layout: SavedLayout | undefined; // undefined until something has been saved for this workspace
     selectedModel: ModelOption | undefined;
     flows: SavedFlow[]; // the flows saved for this workspace; empty until one is
+    edgeDescriptions: Record<string, string>;
+    previousEdgeDescriptions: Record<string, string>;
+}
+
+export interface GenerateDescriptionsMessage { type: 'generateDescriptions'; model: ModelOption | undefined; }
+export interface SaveDescriptionsMessage { type: 'saveDescriptions'; descriptions: Record<string, string>; previous: Record<string, string>; }
+export interface EdgeDescriptionsMessage { type: 'edgeDescriptions'; descriptions: Record<string, string>; previous: Record<string, string>; status: string; }
+export interface ResetDescriptionsMessage { type: 'resetDescriptions'; }
+
+export function edgeDescriptionKey(edge: Pick<Edge, 'from' | 'to' | 'kind' | 'name' | 'lines'>): string {
+    return JSON.stringify([edge.from, edge.to, edge.kind, edge.name ?? '', edge.lines?.start ?? 0, edge.lines?.end ?? 0]);
 }
 
 // an edge as a saved flow keeps it: just enough to find it in the graph again
@@ -148,5 +159,5 @@ export interface StyleMessage {
     colors: StyleColors;
 }
 
-export type WebviewToExtension = ReadyMessage | OpenMessage | OpenPlacesMessage | OpenFlowMessage | SaveLayoutMessage | SaveFlowsMessage | RequestResetMessage | DiscoverModelsMessage | SelectModelMessage | GenerateFlowsMessage;
-export type ExtensionToWebview = GraphMessage | FlowGraphMessage | ResetLayoutMessage | ModelsMessage | FlowResultsMessage | StyleMessage;
+export type WebviewToExtension = ReadyMessage | OpenMessage | OpenPlacesMessage | OpenFlowMessage | SaveLayoutMessage | SaveFlowsMessage | RequestResetMessage | DiscoverModelsMessage | SelectModelMessage | GenerateFlowsMessage | GenerateDescriptionsMessage | SaveDescriptionsMessage | ResetDescriptionsMessage;
+export type ExtensionToWebview = GraphMessage | FlowGraphMessage | ResetLayoutMessage | ModelsMessage | FlowResultsMessage | StyleMessage | EdgeDescriptionsMessage;

@@ -508,6 +508,31 @@ body:not(.dragging):not(.panning):not(.resizing) .box:hover:not(.selected):not(.
     align-items: center;
     gap: 6px;
 }
+.description-output {
+    display: none;
+    max-width: 440px;
+    max-height: 40vh;
+    overflow: auto;
+    padding: 8px;
+    border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+    border-radius: 6px;
+    font-size: 12px;
+}
+.description-output.visible {
+    display: block;
+}
+.description-output-row {
+    padding: 8px 0;
+    border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+.description-output-row strong {
+    overflow-wrap: anywhere;
+}
+.description-output-row p {
+    margin: 4px 0 0;
+    color: var(--vscode-descriptionForeground);
+    white-space: normal;
+}
 /* a short piece of a kind's line, on its button in the arrow settings */
 .kind-sample {
     display: inline-block;

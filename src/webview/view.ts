@@ -52,6 +52,8 @@ interface View {
     flowPicking: 'start' | 'end' | undefined;
     // the flow highlighted on the graph, if any
     shownFlow: ShownFlow | undefined;
+    edgeDescriptions: Record<string, string>;
+    previousEdgeDescriptions: Record<string, string>;
 }
 
 export const view: View = {
@@ -71,6 +73,8 @@ export const view: View = {
     flowEnd: undefined,
     flowPicking: undefined,
     shownFlow: undefined,
+    edgeDescriptions: {},
+    previousEdgeDescriptions: {},
 };
 
 // draws the graph again from the view; main.ts sets it to its drawGraph, so the files it imports can redraw without

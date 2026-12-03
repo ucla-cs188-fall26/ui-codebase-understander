@@ -7,7 +7,7 @@ import { boundsOf, Position, Rect, subtractRect } from '../layout/geometry';
 import { arrowTouches, arrowZIndex, boxesUnderArrow, boxZIndexes, nodeOfEnd, placeBoxes, placeStrips, Strip, visibleEdges } from '../layout/place';
 import { fromSaved } from '../layout/saved';
 import { buildGraphInfo, createLayoutState, holdPages, layOutChildren, listPages, resetLayout, showNodes } from '../layout/state';
-import { ExtensionToWebview, FlowGraphMessage, FlowScenario, modelKey, ModelOption } from '../messages';
+import { edgeDescriptionKey, ExtensionToWebview, FlowGraphMessage, FlowScenario, modelKey, ModelOption } from '../messages';
 import { FADE_BANDS, FADE_STEP, isSelectedEdge, makeArrow, resetArrowIds } from './arrowElements';
 import { makeElement, makeIconButton, makePopupHeading, placeAt } from './dom';
 import { setSavedFlows } from './flows';
@@ -374,6 +374,8 @@ function fillModelSettings(settings: HTMLElement): void {
     settings.appendChild(modelRow);
     const flowRow = makeElement('div', 'settings-row');
     settings.appendChild(flowRow);
+    const descriptionsRow = makeElement('div', 'settings-row');
+    settings.appendChild(descriptionsRow);
 
     const modelSelect = document.createElement('select');
     modelSelect.id = 'model-select';
@@ -401,6 +403,104 @@ function fillModelSettings(settings: HTMLElement): void {
     generate.disabled = true;
     generate.addEventListener('click', handleGenerateClick);
     flowRow.appendChild(generate);
+
+    const generateDescriptions = makeElement('button', 'text-button', 'Generate arrow descriptions');
+    generateDescriptions.id = 'generate-descriptions';
+    generateDescriptions.title = 'Use the selected language model to describe graph relationships';
+    generateDescriptions.disabled = true;
+    generateDescriptions.addEventListener('click', handleGenerateDescriptionsClick);
+    descriptionsRow.appendChild(generateDescriptions);
+
+    const undoDescriptions = makeElement('button', 'text-button', 'Undo');
+    undoDescriptions.id = 'undo-descriptions';
+    undoDescriptions.title = 'Restore the previous generated descriptions';
+    undoDescriptions.disabled = true;
+    undoDescriptions.addEventListener('click', () => {
+        view.edgeDescriptions = view.previousEdgeDescriptions;
+        view.previousEdgeDescriptions = {};
+        saveDescriptions();
+        updateDescriptionButtons();
+        renderDescriptionOutput();
+        drawGraph();
+    });
+    descriptionsRow.appendChild(undoDescriptions);
+
+    const resetDescriptions = makeElement('button', 'text-button', 'Reset AI changes');
+    resetDescriptions.id = 'reset-descriptions';
+    resetDescriptions.title = 'Remove all generated arrow descriptions and undo history';
+    resetDescriptions.disabled = true;
+    resetDescriptions.addEventListener('click', () => {
+        view.edgeDescriptions = {};
+        view.previousEdgeDescriptions = {};
+        saveDescriptions();
+        updateDescriptionButtons();
+        renderDescriptionOutput();
+        drawGraph();
+    });
+    descriptionsRow.appendChild(resetDescriptions);
+
+    const outputButton = makeElement('button', 'text-button', 'View generated output');
+    outputButton.id = 'view-description-output';
+    outputButton.disabled = true;
+    outputButton.addEventListener('click', () => {
+        const output = document.getElementById('description-output')!;
+        output.classList.toggle('visible');
+        outputButton.setAttribute('aria-expanded', String(output.classList.contains('visible')));
+    });
+    settings.appendChild(outputButton);
+    const output = makeElement('div', 'description-output');
+    output.id = 'description-output';
+    settings.appendChild(output);
+    renderDescriptionOutput();
+}
+
+function renderDescriptionOutput(): void {
+    const output = document.getElementById('description-output');
+    const button = document.getElementById('view-description-output') as HTMLButtonElement | null;
+    if (output === null || button === null) {
+        return;
+    }
+    const descriptions = view.info === undefined ? [] : view.info.edges.flatMap((edge) => {
+        const description = view.edgeDescriptions[edgeDescriptionKey(edge)];
+        if (description === undefined) {
+            return [];
+        }
+        const from = view.info!.nodesById.get(edge.from)?.path ?? edge.from;
+        const to = view.info!.nodesById.get(edge.to)?.path ?? edge.to;
+        return [{ edge: from + ' → ' + to + ' (' + edge.kind + ')', description }];
+    });
+    button.disabled = descriptions.length === 0;
+    output.replaceChildren();
+    output.appendChild(makeElement('strong', '', 'Generated output (' + descriptions.length + ')'));
+    if (descriptions.length === 0) {
+        output.appendChild(makeElement('p', '', 'No generated descriptions yet.'));
+        return;
+    }
+    for (const item of descriptions) {
+        const row = makeElement('div', 'description-output-row');
+        row.appendChild(makeElement('strong', '', item.edge));
+        row.appendChild(makeElement('p', '', item.description));
+        output.appendChild(row);
+    }
+}
+
+function saveDescriptions(): void {
+    vscode.postMessage({ type: 'saveDescriptions', descriptions: view.edgeDescriptions, previous: view.previousEdgeDescriptions });
+}
+
+function updateDescriptionButtons(): void {
+    (document.getElementById('generate-descriptions') as HTMLButtonElement).disabled = !modelIsAvailable;
+    (document.getElementById('undo-descriptions') as HTMLButtonElement).disabled = Object.keys(view.previousEdgeDescriptions).length === 0;
+    (document.getElementById('reset-descriptions') as HTMLButtonElement).disabled = Object.keys(view.edgeDescriptions).length === 0;
+}
+
+function handleGenerateDescriptionsClick(event: MouseEvent): void {
+    const selected = findModel((document.getElementById('model-select') as HTMLSelectElement).value);
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    button.textContent = 'Generating…';
+    modelStatus.textContent = 'Generating arrow descriptions…';
+    vscode.postMessage({ type: 'generateDescriptions', model: selected });
 }
 
 // the language models the extension found, whether the one chosen is among them, and where the settings say so
@@ -502,6 +602,7 @@ function showModels(models: ModelOption[], selected: ModelOption | undefined, st
     select.disabled = models.length === 0;
     modelIsAvailable = isFound;
     updateGenerateButton();
+    updateDescriptionButtons();
 }
 
 /**
@@ -595,12 +696,29 @@ function handleMessage(event: MessageEvent<ExtensionToWebview>): void {
         showModels(event.data.models, event.data.selected, event.data.status);
         return;
     }
+    if (event.data.type === 'edgeDescriptions') {
+        const button = document.getElementById('generate-descriptions') as HTMLButtonElement;
+        button.disabled = !modelIsAvailable;
+        button.textContent = 'Generate arrow descriptions';
+        view.edgeDescriptions = event.data.descriptions;
+        view.previousEdgeDescriptions = event.data.previous;
+        modelStatus.textContent = event.data.status;
+        saveDescriptions();
+        updateDescriptionButtons();
+        renderDescriptionOutput();
+        drawGraph();
+        return;
+    }
     if (event.data.type === 'graph') {
         if (event.data.selectedModel !== undefined) {
             modelStatus.textContent = 'Saved: ' + event.data.selectedModel.name + ' (refresh to check availability)';
         }
         view.info = buildGraphInfo(event.data.graph);
         setSavedFlows(event.data.flows);
+        view.edgeDescriptions = event.data.edgeDescriptions ?? {};
+        view.previousEdgeDescriptions = event.data.previousEdgeDescriptions ?? {};
+        updateDescriptionButtons();
+        renderDescriptionOutput();
 
         // pick up where the last session left off, if anything was saved
         if (event.data.layout !== undefined) {

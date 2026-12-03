@@ -2,7 +2,7 @@ import { connections, isInside } from '../analysis/edges';
 import { getLineage } from '../analysis/lookups';
 import { EXTERNAL_ID } from '../graph/external';
 import { Edge, EdgeKind, NodeKind, ROOT_ID } from '../graph/types';
-import { Place } from '../messages';
+import { edgeDescriptionKey, Place } from '../messages';
 import { groupInside, groupLinks, LinkGroup, nodeOfEnd } from '../layout/place';
 import { resetNode } from '../layout/state';
 import { kindWords } from './arrowElements';
@@ -244,6 +244,12 @@ function drawEdgeSidebar(sidebar: HTMLElement, selected: Edge): void {
     addDetail(sidebar, 'To', '').querySelector('.sidebar-value')!.appendChild(makeEndLabel(selected.to, endPath(selected.to)));
     addDetail(sidebar, 'Kind', selected.kind);
     addDetail(sidebar, kindWords(selected.kind).heading, String(represented.length));
+    const descriptions = Array.from(new Set(represented
+        .map((edge) => view.edgeDescriptions[edgeDescriptionKey(edge)])
+        .filter((description): description is string => description !== undefined && description.trim().length > 0)));
+    if (descriptions.length > 0) {
+        addDetail(sidebar, 'AI description', descriptions.join(' '));
+    }
 
     // section headings are plain, so a hidden end just says so in words
     addConnectionList(sidebar, 'From', groupInside(fromBox, fromCounts, view.info!), {
