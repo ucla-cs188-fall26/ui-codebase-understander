@@ -1,0 +1,46 @@
+/* /home/peg/.local/share/gem/ruby/3.4.0/gems/sass-embedded-1.108.2-x86_64-linux-gnu/lib/sass/compiler/session.rb:108:in 'Sass::Compiler::Session#compile_request': Error: Can't find stylesheet to import. (Sass::CompileError)
+ *   ╷
+ * 1 │ @import "minima";
+ *   │         ^^^^^^^^
+ *   ╵
+ *   /home/peg/Documents/ucla/year4/cs188/ui-codebase-understander/docs/assets/main.scss 1:9  root stylesheet
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/sass-embedded-1.108.2-x86_64-linux-gnu/lib/sass/compiler.rb:173:in 'Sass::Compiler#compile_string'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/sass-embedded-1.108.2-x86_64-linux-gnu/lib/sass/embedded.rb:37:in 'Sass.compile_string'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-sass-converter-3.1.0/lib/jekyll/converters/scss.rb:163:in 'Jekyll::Converters::Scss#convert'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:105:in 'block in Jekyll::Renderer#convert'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:104:in 'Array#each'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:104:in 'Enumerable#reduce'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:104:in 'Jekyll::Renderer#convert'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:84:in 'Jekyll::Renderer#render_document'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:63:in 'Jekyll::Renderer#run'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:572:in 'Jekyll::Site#render_regenerated'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:564:in 'block in Jekyll::Site#render_pages'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:563:in 'Array#each'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:563:in 'Jekyll::Site#render_pages'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:211:in 'Jekyll::Site#render'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:80:in 'Jekyll::Site#process'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-watch-2.2.1/lib/jekyll/watcher.rb:128:in 'Jekyll::Watcher#process'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-watch-2.2.1/lib/jekyll/watcher.rb:64:in 'block in Jekyll::Watcher#listen_handler'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/config.rb:27:in 'Listen::Event::Config#call'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:119:in 'block in Listen::Event::Processor#_process_changes'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/thread.rb:26:in 'Listen::Thread.rescue_and_log'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:118:in 'Listen::Event::Processor#_process_changes'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:25:in 'block in Listen::Event::Processor#loop_for'
+ * 	from <internal:kernel>:168:in 'Kernel#loop'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:20:in 'Listen::Event::Processor#loop_for'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/loop.rb:83:in 'Listen::Event::Loop#_process_changes'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/loop.rb:49:in 'block in Listen::Event::Loop#start'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/thread.rb:26:in 'Listen::Thread.rescue_and_log'
+ * 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/thread.rb:18:in 'block in Listen::Thread.new' */
+
+body::before {
+  position: static;
+  display: block;
+  padding: 1em;
+  margin: 0 0 1em;
+  border-width: 0 0 2px;
+  border-bottom-style: solid;
+  font-family: monospace, monospace;
+  white-space: pre;
+  content: "/home/peg/.local/share/gem/ruby/3.4.0/gems/sass-embedded-1.108.2-x86_64-linux-gnu/lib/sass/compiler/session.rb:108:in 'Sass::Compiler::Session#compile_request': Error: Can't find stylesheet to import. (Sass::CompileError)\a   \2577\a 1 \2502  @import \"minima\";\a   \2502          ^^^^^^^^\a   \2575\a   /home/peg/Documents/ucla/year4/cs188/ui-codebase-understander/docs/assets/main.scss 1:9  root stylesheet\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/sass-embedded-1.108.2-x86_64-linux-gnu/lib/sass/compiler.rb:173:in 'Sass::Compiler#compile_string'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/sass-embedded-1.108.2-x86_64-linux-gnu/lib/sass/embedded.rb:37:in 'Sass.compile_string'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-sass-converter-3.1.0/lib/jekyll/converters/scss.rb:163:in 'Jekyll::Converters::Scss#convert'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:105:in 'block in Jekyll::Renderer#convert'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:104:in 'Array#each'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:104:in 'Enumerable#reduce'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:104:in 'Jekyll::Renderer#convert'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:84:in 'Jekyll::Renderer#render_document'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/renderer.rb:63:in 'Jekyll::Renderer#run'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:572:in 'Jekyll::Site#render_regenerated'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:564:in 'block in Jekyll::Site#render_pages'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:563:in 'Array#each'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:563:in 'Jekyll::Site#render_pages'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:211:in 'Jekyll::Site#render'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-4.4.1/lib/jekyll/site.rb:80:in 'Jekyll::Site#process'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-watch-2.2.1/lib/jekyll/watcher.rb:128:in 'Jekyll::Watcher#process'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/jekyll-watch-2.2.1/lib/jekyll/watcher.rb:64:in 'block in Jekyll::Watcher#listen_handler'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/config.rb:27:in 'Listen::Event::Config#call'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:119:in 'block in Listen::Event::Processor#_process_changes'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/thread.rb:26:in 'Listen::Thread.rescue_and_log'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:118:in 'Listen::Event::Processor#_process_changes'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:25:in 'block in Listen::Event::Processor#loop_for'\a 	from <internal:kernel>:168:in 'Kernel#loop'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/processor.rb:20:in 'Listen::Event::Processor#loop_for'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/loop.rb:83:in 'Listen::Event::Loop#_process_changes'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/event/loop.rb:49:in 'block in Listen::Event::Loop#start'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/thread.rb:26:in 'Listen::Thread.rescue_and_log'\a 	from /home/peg/.local/share/gem/ruby/3.4.0/gems/listen-3.10.1/lib/listen/thread.rb:18:in 'block in Listen::Thread.new'\a";
+}

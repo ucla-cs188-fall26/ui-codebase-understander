@@ -3,3 +3,5 @@ node_modules
 out
 dist
 .DS_Store
+docs/_site/
+docs/.jekyll-cache/
