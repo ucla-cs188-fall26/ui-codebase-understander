@@ -6,28 +6,32 @@ between them (imports, events, messages, web requests) as arrows.
 ## Run it
 
 1. `npm install`
-2. Press **F5** (**Run** > **Start Debugging**) or **Ctrl+F5** (**Run** > **Run Without Debugging**). A second VS Code window opens with the extension loaded.
+2. Press **F5** (**Run** > **Start Debugging**) or **Ctrl+F5** (**Run** > **Run Without Debugging**). A second VS Code window will open with the extension loaded.
 3. In that window, open a folder, then run **Codeflow: Open Graph** from the Command Palette.
 
-After changing code, reload that window with **Developer: Reload Window**.
+After changing code, reload that window with **Developer: Reload Window** or **Ctrl+R**.
 
 ## Commands
 
 ```sh
 npm run compile     # type-check, lint, and bundle
 npm run watch       # rebuild on save
-npm run test:unit   # unit tests (fast, no VS Code window)
+npm run test:unit   # unit tests
 ```
 
 ## Project website
 
-The site lives in `docs/` and is built with Jekyll and the minima theme.
+The site lives in `docs/` and is built with Jekyll and the [minima](https://github.com/jekyll/minima) theme.
 
-1. `gem install jekyll minima webrick`
-2. `cd docs && jekyll serve --livereload`
-3. Open http://127.0.0.1:4000.
+```sh
+gem install jekyll minima webrick
+cd docs
+jekyll serve --livereload
+```
 
-Restart the server after editing `_config.yml`.
+Then, open http://localhost:4000/.
+
+Pages and styles reload on save, but restart the server is necessary after editing `_config.yml`.
 
 ## Layout
 

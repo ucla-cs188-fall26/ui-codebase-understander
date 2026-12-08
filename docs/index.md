@@ -91,7 +91,7 @@ The graph should be generated as predictably as possible, and claims in the grap
 
 ## Usability findings
 
-TODO: where people hesitated or got stuck, and why.
+TODO: where people hesitated or got stuck and why.
 
 ## Next steps
 
