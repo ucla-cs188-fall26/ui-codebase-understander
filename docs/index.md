@@ -26,14 +26,14 @@ We interviewed seven people about how they explore unfamiliar codebases: six col
 
 ### What we learned
 
-- **Diagrams help if they stay uncluttered.** Participants preferred left-to-right layouts, colors and shapes, short labels, and less nodes on the screen at a time.
-> "If you say something, there has to be a reason you said it, but all the extra information doesn't have a reason." - Expert
+- **Diagrams help if they stay uncluttered.** Participants preferred left-to-right layouts, colors and shapes, short labels, and fewer nodes on the screen at a time.
+> "This extra information is what is called visual noise... If you say something, then there's a reason you said it, because otherwise you wouldn't have said it." - Expert
 
 - **AI is useful, but participants didn't fully trust it.** Participants used AI to explain unfamiliar code but preferred documentation written by the project's developers. Our expert wanted the graph built deterministically from the code, with AI only explaining what a program can't, and every part linked to its code so he could check it.
-> "TODO: quote about trusting AI." - Expert
+> "I just don't trust it enough to give me 100% accurate information. If there's documentation from the person who actually created the codebase, then I'm probably going to look at that first." - CS student
 
 - **Flows matter more than structure.** Participants wanted to see how a key interaction moves through the code, for example as a highlighted path.
-> "TODO: quote about flows." - CS student
+> "If you wanted a request to add an internship application, maybe you can show which nodes it goes through... just to show how it's actually used." - CS student
 
 - **Beginners and experts need different things.** Beginners want a simple overview, whereas experts want to skip familiar patterns and trace specific functions unique to the codebase.
 
@@ -95,7 +95,7 @@ TODO: where people hesitated or got stuck and why.
 
 ## Next steps
 
-- **Overview.** A starting view that says what the project does and where to begin.
-- **More AI explanation.** AI summaries of each folder and file, and a chat for questions about a selected box.
-- **Function and variable tracing.** Show what leads into a function or variable and what depends on it.
-- **More languages.** Support languages beyond JavaScript and TypeScript.
+- **Overview.** Introduce an overview panel that says what the project does and where to begin.
+- **More AI explanation.** Provide AI summaries of each folder and file and a chat for questions about a selected component.
+- **Function and variable tracing.** Extend box and flow functionality to include functions and variables.
+- **More languages.** Add support for languages beyond JavaScript and TypeScript.
