@@ -2,12 +2,11 @@
     <img src="docs/assets/logo.png" alt="CodeFlow logo" width="240">
 </p>
 
-# CodeFlow
+<h1 align="center">CodeFlow</h1>
 
-A VS Code extension that draws a folder's code as an interactive graph: folders and files as boxes, and the links
-between them (imports, events, messages, web requests) as arrows.
+A VS Code extension that draws a folder's code as an interactive graph. Boxes are folders and files and arrows are the links between them (imports, events, messages, web requests).
 
-## Run it
+## Running
 
 1. `npm install`
 2. Press **F5** (**Run** > **Start Debugging**) or **Ctrl+F5** (**Run** > **Run Without Debugging**). A second VS Code window will open with the extension loaded.
