@@ -1,6 +1,6 @@
 theme: minima
 title: CodeFlow
-description: Visualize a codebase as a graph.
+description: visualize a codebase as a graph
 
 # Keep internal notes off the public site.
 exclude:

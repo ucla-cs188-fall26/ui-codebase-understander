@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="docs/assets/logo.svg" alt="CodeFlow logo" width="240">
+    <img src="docs/assets/logo.png" alt="CodeFlow logo" width="240">
 </p>
 
 # CodeFlow

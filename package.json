@@ -3,6 +3,10 @@
   "displayName": "codeflow-visualizer",
   "description": "Visualize codeflows through a graph visualization with the help of AI",
   "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ucla-cs188-fall26/ui-codebase-understander"
+  },
   "engines": {
     "vscode": "^1.144.0"
   },
