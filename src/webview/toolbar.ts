@@ -8,7 +8,8 @@ import { goBack, goForward, showHistoryButtons } from './history';
 import { makeArrowsIcon, makeBackIcon, makeFitIcon, makeFlowIcon, makeForwardIcon, makeResetIcon, makeSettingsIcon } from './icons';
 import { closePageMenu, closePageMenuOutside } from './pageMenu';
 import { hasKind, redraw, view, vscode } from './view';
-import { fitToView } from './viewport';
+import { centerOn, fitToView } from './viewport';
+import { jumpTo } from './jump';
 
 // the toolbar in the top-left corner and its popups: reset, fit, and the arrow settings
 
@@ -33,6 +34,83 @@ const ARROW_KIND_OPTIONS: { kind: EdgeKind; name: string; title: string }[] = [
  */
 function makeDivider(): HTMLElement {
     return makeElement('span', 'toolbar-divider');
+}
+
+let searchResults: HTMLElement | undefined;
+let activeSearchIndex = -1;
+
+function searchNodes(query: string): void {
+    if (searchResults === undefined || view.info === undefined) return;
+    searchResults.replaceChildren();
+    activeSearchIndex = -1;
+    const value = query.trim().toLowerCase();
+    if (!value) { searchResults.classList.remove('visible'); return; }
+    const nodes = Array.from(view.info.nodesById.values())
+        .filter(node => node.kind === 'file' || node.kind === 'directory')
+        .map(node => ({ node, path: node.path.toLowerCase(), name: node.name.toLowerCase() }))
+        .filter(item => item.path.includes(value))
+        .sort((a, b) => {
+            const aExact = a.path === value ? 0 : a.name === value ? 1 : a.path.startsWith(value) ? 2 : 3;
+            const bExact = b.path === value ? 0 : b.name === value ? 1 : b.path.startsWith(value) ? 2 : 3;
+            return aExact - bExact || a.path.localeCompare(b.path);
+        }).slice(0, 12);
+    if (!nodes.length) {
+        const empty = makeElement('div', 'search-empty', 'No matching files or folders');
+        searchResults.appendChild(empty);
+    }
+    for (const { node } of nodes) {
+        const option = makeElement('button', 'search-result');
+        option.type = 'button';
+        option.setAttribute('role', 'option');
+        option.dataset.id = node.id;
+        option.appendChild(makeElement('span', 'search-result-name', node.name));
+        option.appendChild(makeElement('span', 'search-result-path', node.path));
+        option.addEventListener('click', () => selectSearchResult(node.id));
+        searchResults.appendChild(option);
+    }
+    searchResults.classList.add('visible');
+}
+
+function selectSearchResult(id: string): void {
+    if (view.info === undefined || !view.info.nodesById.has(id)) return;
+    jumpTo(id);
+    view.selectedId = id;
+    view.selectedEdge = undefined;
+    redraw();
+    centerOn(id);
+    const input = document.getElementById('node-search') as HTMLInputElement | null;
+    input?.blur();
+    searchResults?.classList.remove('visible');
+}
+
+function handleSearchKeys(event: KeyboardEvent): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const options = Array.from(searchResults?.querySelectorAll<HTMLElement>('.search-result') ?? []);
+    if (event.key === 'Escape') {
+        searchResults?.classList.remove('visible');
+        input.blur();
+        return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (!options.length) return;
+        event.preventDefault();
+        activeSearchIndex = (activeSearchIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options.forEach((option, index) => option.setAttribute('aria-selected', String(index === activeSearchIndex)));
+    } else if (event.key === 'Enter') {
+        event.preventDefault();
+        const selected = options[activeSearchIndex] ?? options[0];
+        if (selected !== undefined) selectSearchResult(selected.dataset.id!);
+    }
+}
+
+function handleGlobalSearchShortcut(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'p') {
+        if (view.flowView !== undefined) return;
+        event.preventDefault();
+        const input = document.getElementById('node-search') as HTMLInputElement | null;
+        input?.focus();
+        input?.select();
+    }
 }
 
 /**
@@ -252,6 +330,23 @@ export function drawToolbar(): HTMLElement {
     toolbar.appendChild(forward);
     showHistoryButtons();
     toolbar.appendChild(makeDivider());
+
+    const searchAnchor = makeElement('span', 'node-search-anchor');
+    toolbar.appendChild(searchAnchor);
+    const search = document.createElement('input');
+    search.id = 'node-search';
+    search.type = 'search';
+    search.placeholder = 'Search files…';
+    search.setAttribute('aria-label', 'Search files and folders (Ctrl+P)');
+    search.title = 'Search files and folders (Ctrl+P)';
+    search.addEventListener('input', () => searchNodes(search.value));
+    search.addEventListener('keydown', handleSearchKeys);
+    searchAnchor.appendChild(search);
+    searchResults = makeElement('div', 'node-search-results');
+    searchResults.id = 'node-search-results';
+    searchResults.setAttribute('role', 'listbox');
+    searchAnchor.appendChild(searchResults);
+    document.addEventListener('keydown', handleGlobalSearchShortcut);
 
     const reset = makeIconButton(makeResetIcon(), 'Reset layout', handleToolbarReset);
     toolbar.appendChild(reset);
