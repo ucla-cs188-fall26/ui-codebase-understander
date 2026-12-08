@@ -8,6 +8,11 @@
     display: none;
 }
 
+// The footer only repeats the title and tagline.
+.site-footer {
+    display: none;
+}
+
 // Items side by side, wrapping on narrow screens.
 .row {
     display: flex;
@@ -24,16 +29,11 @@
     width: 100%;
 }
 
-// Marks the prototype we picked.
-.chosen {
-    outline: 3px solid #3b6fd6;
-    outline-offset: 6px;
-}
-
 // Video keeps a 16:9 shape at any width.
 .video {
     position: relative;
     padding-top: 56.25%;
+    margin-bottom: 30px;
 }
 
 .video iframe {
@@ -42,4 +42,5 @@
     left: 0;
     width: 100%;
     height: 100%;
+    border: 0;
 }

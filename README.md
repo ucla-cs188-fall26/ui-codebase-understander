@@ -1,4 +1,4 @@
-# Codeflow Visualizer
+# CodeFlow
 
 A VS Code extension that draws a folder's code as an interactive graph: folders and files as boxes, and the links
 between them (imports, events, messages, web requests) as arrows.
@@ -18,6 +18,16 @@ npm run compile     # type-check, lint, and bundle
 npm run watch       # rebuild on save
 npm run test:unit   # unit tests (fast, no VS Code window)
 ```
+
+## Project website
+
+The site lives in `docs/` and is built with Jekyll and the minima theme.
+
+1. `gem install jekyll minima webrick`
+2. `cd docs && jekyll serve --livereload`
+3. Open http://127.0.0.1:4000.
+
+Restart the server after editing `_config.yml`.
 
 ## Layout
 

@@ -7,7 +7,8 @@ layout: default
 </p>
 
 <h1 align="center">CodeFlow</h1>
-<p align="center">Visualize a codebase as a graph.</p>
+<p align="center">A VS Code extension that draws a codebase as a graph.</p>
+<p align="center"><a href="https://github.com/ucla-cs188-fall26/ui-codebase-understander">GitHub repo</a></p>
 
 ## Problem
 
@@ -15,26 +16,26 @@ Developers new to a large codebase need to reason about it conceptually: what it
 
 ## User research
 
-In order to get a better understanding of developer needs, we interviewed several people about their thoughts on such a project and how they preferred to explore a codebase. We primarily interviewed college students who were studying computer science or a related field. We also interviewed an industry expert.
+We interviewed seven people about how they explore unfamiliar codebases: six college students studying computer science or a related field and one expert software engineer with a background in HCI.
 
 ### Methods
 
-- **Think-aloud exploration.** In our first few interviews, we asked each participant to explore a codebase that they had never seen for five minutes while thinking out loud. We then asked how they usually learn new code, including how they use AI.
+- **Think-aloud exploration.** In our first five interviews, each participant explored a codebase they had never seen for five minutes while thinking out loud. We then asked how they usually learn new code, including how they use AI.
 
-- **Control vs. diagram.** After the fifth interview, we changed our protocol to test how helpful a visualization could actually be. We asked participants to explored one codebase without any visual aid, then a second one with a diagram and explanations like the ones our tool would produce.
+- **Control vs. diagram.** After the fifth interview, we changed our protocol to test how much a diagram helps. Participants explored one codebase on its own, then a second one with a diagram like the ones our tool would make.
 
 ### What we learned
 
-- **Diagrams help if they stay uncluttered.** Participants preferred left-to-right layouts, colors and shapes, and short labels. Our expert suggested collapsing extra items (for example, "+4 more") so novices aren't overwhelmed.
+- **Diagrams help if they stay uncluttered.** Participants preferred left-to-right layouts, colors and shapes, short labels, and less nodes on the screen at a time.
 > "If you say something, there has to be a reason you said it, but all the extra information doesn't have a reason." - Expert
 
-- **AI is useful, but participants didn't fully trust it.** Participants used AI to explain unfamiliar code, but preferred documentation written by the project's developers, and one disliked the extra files and tokens it used. Our expert wanted the graph built deterministically from the code, with AI only explaining what a program can't, and with every part linked to its code so he could check it.
+- **AI is useful, but participants didn't fully trust it.** Participants used AI to explain unfamiliar code but preferred documentation written by the project's developers. Our expert wanted the graph built deterministically from the code, with AI only explaining what a program can't, and every part linked to its code so he could check it.
 > "TODO: quote about trusting AI." - Expert
 
-- **Flows matter more than structure.** Participants wanted to see how a key interaction moves through the code, for example as a highlighted path. Our expert called control flow the most important part.
+- **Flows matter more than structure.** Participants wanted to see how a key interaction moves through the code, for example as a highlighted path.
 > "TODO: quote about flows." - CS student
 
-- **Beginners and experts need different things.** Beginners want a simple overview. Experts skip familiar patterns and want to trace specific functions.
+- **Beginners and experts need different things.** Beginners want a simple overview, whereas experts want to skip familiar patterns and trace specific functions unique to the codebase.
 
 ## Sketches and storyboards
 
@@ -53,7 +54,7 @@ TODO: what we explored and which assumptions we challenged.
         <img src="assets/proto-a.png" alt="Prototype A">
         <p><strong>A:</strong> TODO</p>
     </div>
-    <div class="chosen">
+    <div>
         <img src="assets/proto-b.png" alt="Prototype B">
         <p><strong>B (chosen):</strong> TODO</p>
     </div>
@@ -68,24 +69,24 @@ TODO: what we explored and which assumptions we challenged.
 ## Design goals
 
 ### 1. Show detail
-An overview alone isn't enough to help developers understand a codebase deeply. In our interviews, participants were learned little beyond folder structure from the high-level diagrams.
-**In CodeFlow:** folders open in place down to files. Selecting a box lists its links in and out. The flow tool highlights paths between boxes.
-**Falls short:** detail stops at files. Users can't trace a single function or variable.
+An overview alone isn't enough to help users get a deep understanding of the codebase. Users should be able to go more in detail into a specific part of the codebase.
+- **Implemented.** Folders open in place down to files. Selecting a box lists its links in and out, and the flow tool highlights paths between boxes.
+- **To improve.** Detail stops at files. Users can't trace a single function or variable.
 
 ### 2. Don't overwhelm
-Participants said a crowded diagram could take as long to read as the file tree.
-**In CodeFlow:** folders start closed and show about five children, with a count of the rest. Arrows stay faint until a box is selected. Users can filter arrow types and depth.
-**Falls short:** it's still overwhelming at first, with no clear place to start. AI describes arrows and suggests flows, but doesn't explain what the project or each folder does. In the future, we want to add an overview with AI summaries of the top-level parts.
+The user interface shouldn't be too overwhelming, and the level of detail presented should be appropriate for what the user is currently intending to look at. A crowded diagram could take as long to read as the file tree and code.
+- **Implemented.** Folders start closed and show about five children, with a count of the rest. Arrows stay faint until a box is selected, and users can filter arrow types and depth.
+- **To improve.** It's still overwhelming at first, with no clear place to start. AI describes arrows and suggests flows, but doesn't explain what the project or each folder does.
 
 ### 3. Be trustworthy
-Participants trusted developer-written docs over AI and wanted to verify the diagram against the code.
-**In CodeFlow:** the graph is built deterministically from the source. Every link opens the lines it came from. AI is used only for descriptions and flows, and only on request.
-**Falls short:** AI descriptions don't link to the code they're based on.
+The graph should be generated as predictably as possible, and claims in the graph should be easily verifiable in the code.
+- **Implemented.** The graph is built deterministically from the source, and every link opens the lines it came from. AI is used only for descriptions and flows, and only on request.
+- **To improve.** AI descriptions don't link to the code they're based on, so they can't be checked the same way.
 
 ## Demo
 
 <div class="video">
-    <iframe src="https://drive.google.com/file/d/14fCXC4Bc-75fa6MSFn21t61xW8TiQRJB/view?usp=sharing" allowfullscreen></iframe>
+    <iframe src="https://drive.google.com/file/d/14fCXC4Bc-75fa6MSFn21t61xW8TiQRJB/preview" title="CodeFlow demo video" allowfullscreen></iframe>
 </div>
 
 ## Usability findings
@@ -94,11 +95,7 @@ TODO: where people hesitated or got stuck, and why.
 
 ## Next steps
 
-- **Overview.** A starting view that shows what the project does and where to begin.
-- **More AI explanation.** AI summaries of each folder and file, and answers to questions about the selected box.
+- **Overview.** A starting view that says what the project does and where to begin.
+- **More AI explanation.** AI summaries of each folder and file, and a chat for questions about a selected box.
 - **Function and variable tracing.** Show what leads into a function or variable and what depends on it.
-- **More languages.** Add support for languages other than JavaScript and TypeScript.
-
----
-
-[GitHub repo](https://github.com/ucla-cs188-fall26/ui-codebase-understander)
+- **More languages.** Support languages beyond JavaScript and TypeScript.
