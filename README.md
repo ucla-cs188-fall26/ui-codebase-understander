@@ -1,3 +1,7 @@
+<p align="center">
+    <img src="docs/assets/logo.svg" alt="CodeFlow logo" width="240">
+</p>
+
 # CodeFlow
 
 A VS Code extension that draws a folder's code as an interactive graph: folders and files as boxes, and the links
@@ -31,7 +35,7 @@ jekyll serve --livereload
 
 Then, open http://localhost:4000/.
 
-Pages and styles reload on save, but restart the server is necessary after editing `_config.yml`.
+Pages and styles reload on save, but restarting the server is necessary after editing `_config.yml`.
 
 ## Layout
 
