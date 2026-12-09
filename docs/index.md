@@ -22,14 +22,14 @@ We interviewed seven people about how they explore unfamiliar codebases. Six wer
 
 - **Think-aloud exploration.** In our first five interviews, each participant explored a codebase they had never seen for five minutes while thinking out loud. We then asked how they usually learn new code, including how they use AI.
 
-- **Control vs. diagram.** After the fifth interview, we changed our protocol to test how much a diagram helps. Participants explored one codebase on its own, then a second one with a diagram like the ones our tool would make.
+- **Control vs. diagram.** After the fifth interview, we changed our protocol to test how much a diagram helps. Participants explored the first codebase on its own, then a second one with a diagram like the ones our tool would make.
 
 ### What we learned
 
 - **Diagrams help if they stay uncluttered.** Participants preferred left-to-right layouts, colors and shapes, short labels, and fewer nodes on the screen at a time.
 > "This extra information is what is called visual noise... If you say something, then there's a reason you said it, because otherwise you wouldn't have said it." - Expert
 
-- **Participants used AI but didn't fully trust it.** Participants asked AI to explain unfamiliar code, but they trusted documentation from the project's developers more. Our expert wanted the graph built straight from the code, with AI only explaining what a program can't. He also wanted every part linked to its code so he could check it.
+- **Participants used AI but didn't fully trust it.** Participants asked AI to explain unfamiliar code, but they trusted documentation from the project's developers more. Our expert recommended that AI only be used for semantic descriptions and also wanted graph components linked to the code for easy verification.
 > "I just don't trust it enough to give me 100% accurate information. If there's documentation from the person who actually created the codebase, then I'm probably going to look at that first." - CS student
 
 - **Participants cared more about flows than structure.** Participants wanted to see how a key interaction moves through the code, for example as a highlighted path.
@@ -40,10 +40,18 @@ We interviewed seven people about how they explore unfamiliar codebases. Six wer
 ## Sketches and storyboards
 
 <div class="row">
-    <div><img src="assets/sketch-1.jpg" alt="TODO"></div>
-    <div><img src="assets/sketch-2.jpg" alt="TODO"></div>
-    <div><img src="assets/storyboard-1.jpg" alt="TODO"></div>
+    <div style="flex: 0.99">
+        <img src="assets/sketch1.jpg" alt="Early layout sketch: frontend and backend boxes with arrows from a function and a fetch call, and a panel with a collapsible frontend folder">
+        <p>An early brainstorm of the app. We haven't built this view yet, but it could become part of an overview feature.</p>
+    </div>
+    <div style="flex: 1.28">
+        <img src="assets/sketch2.jpeg" alt="Target audience sketch comparing an undergrad CS student with a professional developer">
+        <p>Our personas. Our main persona is an undergrad CS student who is new to large codebases. The professional developer is a second, more experienced user.</p>
+    </div>
 </div>
+
+<img src="assets/storyboard.jpeg" alt="Storyboard of a CS student stuck on an unfamiliar repo for homework who finds CodeFlow, turns the assignment in on time, and shows it to friends">
+<p>A scenario for the student persona. Setup: the student starts college and gets a homework assignment on an unfamiliar repo. Confrontation: they can't understand the repo before the deadline, then find CodeFlow. Resolution: they turn the homework in on time and show CodeFlow to friends.</p>
 
 ## Parallel prototypes
 
@@ -60,7 +68,7 @@ We tried three ways to show just the arrows connected to a given box.
     </div>
     <div>
         <img src="assets/proto-c.png" alt="Details sidebar for saved.ts, listing what it imports and what imports it">
-        <p><strong>C: Links in the sidebar.</strong> Clicking a box and the details sidebar lists every box at depth 1 in either direction. The lists are grouped by arrow type, like Imports and Imported by. Clicking an entry opens the code behind that arrow.</p>
+        <p><strong>C: Links in the sidebar.</strong> When a box is clicked, the details sidebar lists every box at depth 1 in either direction. The lists are grouped by arrow type, like Imports and Imported by. Clicking an entry opens the code behind that arrow.</p>
     </div>
 </div>
 
