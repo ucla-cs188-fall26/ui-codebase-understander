@@ -16,7 +16,7 @@ Developers new to a large codebase need to reason about it conceptually: what it
 
 ## User research
 
-We interviewed seven people about how they explore unfamiliar codebases: six college students studying computer science or a related field and one expert software engineer with a background in HCI.
+We interviewed seven people about how they explore unfamiliar codebases. Six were college students in computer science or a related field, and one was an expert software engineer with a background in HCI.
 
 ### Methods
 
@@ -29,13 +29,13 @@ We interviewed seven people about how they explore unfamiliar codebases: six col
 - **Diagrams help if they stay uncluttered.** Participants preferred left-to-right layouts, colors and shapes, short labels, and fewer nodes on the screen at a time.
 > "This extra information is what is called visual noise... If you say something, then there's a reason you said it, because otherwise you wouldn't have said it." - Expert
 
-- **AI is useful, but participants didn't fully trust it.** Participants used AI to explain unfamiliar code but preferred documentation written by the project's developers. Our expert wanted the graph built deterministically from the code, with AI only explaining what a program can't, and every part linked to its code so he could check it.
+- **Participants used AI but didn't fully trust it.** Participants asked AI to explain unfamiliar code, but they trusted documentation from the project's developers more. Our expert wanted the graph built straight from the code, with AI only explaining what a program can't. He also wanted every part linked to its code so he could check it.
 > "I just don't trust it enough to give me 100% accurate information. If there's documentation from the person who actually created the codebase, then I'm probably going to look at that first." - CS student
 
-- **Flows matter more than structure.** Participants wanted to see how a key interaction moves through the code, for example as a highlighted path.
+- **Participants cared more about flows than structure.** Participants wanted to see how a key interaction moves through the code, for example as a highlighted path.
 > "If you wanted a request to add an internship application, maybe you can show which nodes it goes through... just to show how it's actually used." - CS student
 
-- **Beginners and experts need different things.** Beginners want a simple overview, whereas experts want to skip familiar patterns and trace specific functions unique to the codebase.
+- **Beginners and experts wanted different things.** Beginners wanted a simple overview. Experts wanted to skip patterns they already knew and trace the functions specific to this codebase.
 
 ## Sketches and storyboards
 
@@ -47,24 +47,32 @@ We interviewed seven people about how they explore unfamiliar codebases: six col
 
 ## Parallel prototypes
 
-TODO: what we explored and which assumptions we challenged.
+We tried three ways to show just the arrows connected to a given box.
 
 <div class="row">
     <div>
-        <img src="assets/proto-a.png" alt="Prototype A">
-        <p><strong>A:</strong> TODO</p>
+        <img src="assets/proto-a.png" alt="Flow tool in Reaches mode, listing the 6 boxes saved.ts reaches in 1 step">
+        <p><strong>A: Reach from one box.</strong> In the flow tool's Reaches mode, the user picks a From box and a number of steps. The graph highlights every box it reaches within those steps, following outgoing arrows only.</p>
     </div>
     <div>
-        <img src="assets/proto-b.png" alt="Prototype B">
-        <p><strong>B (chosen):</strong> TODO</p>
+        <img src="assets/proto-b.png" alt="Flow tool in Between mode, showing a path from saved.ts to state.ts">
+        <p><strong>B: Paths between two boxes.</strong> In Between mode, the user picks a From box and a To box. It lists the paths between them, and clicking one highlights it on the graph.</p>
     </div>
     <div>
-        <img src="assets/proto-c.png" alt="Prototype C">
-        <p><strong>C:</strong> TODO</p>
+        <img src="assets/proto-c.png" alt="Details sidebar for saved.ts, listing what it imports and what imports it">
+        <p><strong>C: Links in the sidebar.</strong> Clicking a box and the details sidebar lists every box at depth 1 in either direction. The lists are grouped by arrow type, like Imports and Imported by. Clicking an entry opens the code behind that arrow.</p>
     </div>
 </div>
 
-**Why we picked B:** TODO. What comparing taught us that building one would not have: TODO.
+We showed the versions to two people and watched how they used them.
+
+- **A** took more clicks than C to see a box's links at depth 1, and its output cluttered up the flow tool.
+- **B** was one person's favorite.
+- **C** helped one person check which files would be affected by editing a type. They found them all at a glance and started with the ones that had the most arrows.
+
+We kept all three. C is the quickest way to see a box's links at depth 1 in both directions, because the sidebar opens when a box is clicked. A only follows outgoing arrows, but it can go to any depth. B shows how two specific boxes connect.
+
+After testing A and C, we learned that it's better to build on parts of the UI people already know than to add new tools they have to learn.
 
 ## Design goals
 
@@ -86,16 +94,24 @@ The graph should be generated as predictably as possible, and claims in the grap
 ## Demo
 
 <div class="video">
-    <iframe src="https://drive.google.com/file/d/14fCXC4Bc-75fa6MSFn21t61xW8TiQRJB/preview" title="CodeFlow demo video" allowfullscreen></iframe>
+    <iframe src="https://drive.google.com/file/d/1cw3f9hPk29GAzKu-bVoE5UsMt0In08oN/preview" title="CodeFlow demo video" allowfullscreen></iframe>
 </div>
 
 ## Usability findings
 
-TODO: where people hesitated or got stuck and why.
+We ran cognitive walkthroughs with two people.
+
+- **AI gave no feedback.** Neither person could find how to start a new AI flow. Nothing showed that it was loading, and when AI flows or arrow descriptions failed, it didn't say why.
+- **Too many arrows.** Arrows overlapped and all showed at once. One person wanted to see only the boxes they were working on.
+- **Hard to get around.** It took a lot of scrolling to reach a box in a big graph, and there was no way to shrink parts of it.
+
+To address these, we want to show when AI is loading and explain its errors, as well as add a focus mode that hides the folders the user isn't working on.
 
 ## Next steps
 
 - **Overview.** Introduce an overview panel that says what the project does and where to begin.
 - **More AI explanation.** Provide AI summaries of each folder and file and a chat for questions about a selected component.
+- **Better AI support.** Add more AI settings to the toolbar. Tell users to connect an agent when they open a feature that needs AI. Make AI load faster and show when it's still loading.
+- **Simpler graph.** Add more ways to hide or collapse parts of the graph, such as hiding folders the user isn't working on.
 - **Function and variable tracing.** Extend box and flow functionality to include functions and variables.
 - **More languages.** Add support for languages beyond JavaScript and TypeScript.
